@@ -78,6 +78,8 @@ public final class LatestOnlyWorker<Value>: @unchecked Sendable {
 public enum PreviewSizing {
     public struct Dimensions: Equatable, Sendable { public let width: Int; public let height: Int }
     public struct Fit: Equatable, Sendable { public let scale: Double; public let x: Double; public let y: Double }
+    /// Covers the full-width viewfinder of a 6.9-inch @3x Pro Max panel (about 1320 × 1950 px) without compositor upscaling.
+    public static let nativeDisplayEdge = 2048
     /// Limits only the display drawable, never AVCapturePhotoOutput or saved-photo dimensions.
     public static func drawable(width: Double, height: Double, screenScale: Double, maximumEdge: Int = 1440) -> Dimensions? {
         guard width.isFinite, height.isFinite, screenScale.isFinite, width > 0, height > 0, screenScale > 0 else { return nil }

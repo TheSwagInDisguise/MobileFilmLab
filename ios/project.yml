@@ -25,6 +25,15 @@ settings:
     GENERATE_INFOPLIST_FILE: YES
     MARKETING_VERSION: 0.1.0
     CURRENT_PROJECT_VERSION: '4'
+  configs:
+    # Device IPA (Release, arm64 only): whole-module optimisation, no testability shims, dead-code stripping.
+    # Simulator tests use the Debug configuration and keep ENABLE_TESTABILITY.
+    Release:
+      SWIFT_COMPILATION_MODE: wholemodule
+      ENABLE_TESTABILITY: NO
+      DEAD_CODE_STRIPPING: YES
+      ONLY_ACTIVE_ARCH: NO
+      ARCHS: arm64
 targets:
   MobileFilmLab:
     type: application
@@ -48,6 +57,8 @@ targets:
           UIColorName: ''
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         UIRequiresFullScreen: true
+        # Unlocks 120 Hz ProMotion drawing for the Metal viewfinder (iPhone apps are otherwise capped at 60 Hz).
+        CADisableMinimumFrameDurationOnPhone: true
         UIFileSharingEnabled: true
         LSSupportsOpeningDocumentsInPlace: true
         NSCameraUsageDescription: MobileFilmLab takes photographs with the camera and shows live recipe previews. It does not record video or audio.

@@ -73,6 +73,11 @@ final class PreviewSchedulingTests: XCTestCase {
         XCTAssertEqual(phone.width, 1080)
         let small = PreviewSizing.drawable(width: 100, height: 200, screenScale: 2)!
         XCTAssertEqual(small.width, 200); XCTAssertEqual(small.height, 400)
+        // iPhone 18 Pro Max class viewfinder (440 pt wide @3x minus gutters) renders pixel-for-pixel, still bounded.
+        let proMax = PreviewSizing.drawable(width: 408, height: 650, screenScale: 3, maximumEdge: PreviewSizing.nativeDisplayEdge)!
+        XCTAssertEqual(proMax.width, 1224); XCTAssertEqual(proMax.height, 1950)
+        let huge = PreviewSizing.drawable(width: 1000, height: 1000, screenScale: 3, maximumEdge: PreviewSizing.nativeDisplayEdge)!
+        XCTAssertEqual(huge.width, 2048); XCTAssertEqual(huge.height, 2048)
         XCTAssertNil(PreviewSizing.drawable(width: .nan, height: 100, screenScale: 3))
         XCTAssertNil(PreviewSizing.drawable(width: 100, height: 0, screenScale: 3))
     }

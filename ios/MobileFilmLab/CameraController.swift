@@ -68,6 +68,11 @@ final class CameraController:NSObject,ObservableObject,AVCaptureVideoDataOutputS
     private var announcedPreview = false
     private var tokens:[NSObjectProtocol]=[]
     private var configured=false,foreground=true
+    // Camera Control (iPhone 16 and later, including the iPhone 18 Pro Max target). Owned by `queue`.
+    private var lookControlIDs:[String]=[],lookControlTitles:[String]=[],lookControlIndex=0
+    private var lookPicker:AVCaptureIndexPicker?
+    /// Main-thread callback with the recipe ID chosen from the Camera Control Look picker.
+    var onLookPicked:((String)->Void)?
     override init() {
         super.init()
         analysisWorker = LatestOnlyWorker<PreviewAnalysisRequest>(queue: DispatchQueue(label: "com.mobilefilmlab.preview.analysis", qos: .utility)) { [weak self] request in
@@ -151,6 +156,7 @@ final class CameraController:NSObject,ObservableObject,AVCaptureVideoDataOutputS
                 video.automaticallyConfiguresOutputBufferDimensions = false
                 video.deliversPreviewSizedOutputBuffers = true
                 video.alwaysDiscardsLateVideoFrames=true;video.setSampleBufferDelegate(self,queue:previewQueue)
+                if session.supportsControls {session.setControlsDelegate(self,queue:queue)}
                 session.commitConfiguration();configured=true
                 try selectDevice(initial)
             }
@@ -205,6 +211,7 @@ final class CameraController:NSObject,ObservableObject,AVCaptureVideoDataOutputS
         if output.isFastCapturePrioritizationSupported {output.isFastCapturePrioritizationEnabled=false}
         if let largest=device.activeFormat.supportedMaxPhotoDimensions.max(by:{Int64($0.width)*Int64($0.height)<Int64($1.width)*Int64($1.height)}) {output.maxPhotoDimensions=largest}
         if let c=video.connection(with:.video),c.isVideoRotationAngleSupported(90) {c.videoRotationAngle=90;if c.isVideoMirroringSupported {c.automaticallyAdjustsVideoMirroring=false;c.isVideoMirrored=device.position == .front}}
+        installCaptureControls(device)
         session.commitConfiguration()
         try device.lockForConfiguration();device.videoZoomFactor=1
         // The shared grade is defined in SDR sRGB, not an unlabelled Display P3 interpretation.
@@ -236,6 +243,35 @@ final class CameraController:NSObject,ObservableObject,AVCaptureVideoDataOutputS
         if device.position == .front { rememberedFrontID = device.uniqueID }
         else if device.position == .back { rememberedRearID = device.uniqueID }
         publish {self.selectedID=device.uniqueID;self.capabilities=c;self.status="Ready · \(c.name)"}
+    }
+    /// Camera Control: a system EV slider bound to the active device plus an app Look picker.
+    /// Never adds zoom controls: lens choice and JPEG crop stay explicit in the app UI. Call inside begin/commitConfiguration on `queue`.
+    private func installCaptureControls(_ device:AVCaptureDevice) {
+        guard session.supportsControls else {return}
+        for control in session.controls {session.removeControl(control)}
+        var wanted:[AVCaptureControl]=[AVCaptureSystemExposureBiasSlider(device:device)]
+        lookPicker=nil
+        if !lookControlTitles.isEmpty {
+            let picker=AVCaptureIndexPicker("Look",symbolName:"camera.filters",localizedIndexTitles:lookControlTitles)
+            picker.selectedIndex=min(max(0,lookControlIndex),lookControlTitles.count-1)
+            let ids=lookControlIDs
+            picker.setActionQueue(.main) {[weak self] index in if ids.indices.contains(index) {self?.onLookPicked?(ids[index])}}
+            wanted.append(picker);lookPicker=picker
+        }
+        for control in wanted.prefix(max(0,session.maxControlsCount)) where session.canAddControl(control) {session.addControl(control)}
+    }
+    /// Keeps the Camera Control Look picker in step with the recipe library and the current selection.
+    func configureLookControl(ids:[String],titles:[String],selected:String) {
+        queue.async {
+            let changed=ids != self.lookControlIDs || titles != self.lookControlTitles
+            self.lookControlIDs=ids;self.lookControlTitles=titles;self.lookControlIndex=ids.firstIndex(of:selected) ?? 0
+            guard self.configured,self.session.supportsControls,let device=self.input?.device else {return}
+            if changed {
+                // Never reconfigure the session mid-capture; the next lens change installs the new list.
+                guard self.transaction==nil,self.pending.isEmpty else {return}
+                self.session.beginConfiguration();self.installCaptureControls(device);self.session.commitConfiguration()
+            } else if let picker=self.lookPicker,picker.selectedIndex != self.lookControlIndex {picker.selectedIndex=self.lookControlIndex}
+        }
     }
     private func resetPreview() {
         lock.lock(); previewEpoch &+= 1; scene = nil; lock.unlock()
@@ -551,3 +587,10 @@ private struct PreviewAnalysisRequest {
     let histogram: Bool
 }
 private struct PreviewThumbnailRequest { let image: CIImage; let epoch: UInt64 }
+
+extension CameraController:AVCaptureSessionControlsDelegate {
+    func sessionControlsDidBecomeActive(_ session:AVCaptureSession) {}
+    func sessionControlsWillEnterFullscreenAppearance(_ session:AVCaptureSession) {}
+    func sessionControlsWillExitFullscreenAppearance(_ session:AVCaptureSession) {}
+    func sessionControlsDidBecomeInactive(_ session:AVCaptureSession) {}
+}

@@ -137,7 +137,9 @@ final class CameraPreviewHost: UIView {
             let view = MTKView(frame: .zero, device: device)
             view.framebufferOnly = false; view.colorPixelFormat = .bgra8Unorm
             (view.layer as? CAMetalLayer)?.colorspace = PhotoProcessor.colourSpace
-            view.preferredFramesPerSecond = 60 // Display cadence only; sensor exposure and frame rate are not forced.
+            // ProMotion (120 Hz on iPhone 18 Pro Max): polling at the panel's maximum shortens the wait between a new camera frame
+            // and its presentation. Only new frames are rendered. Display cadence only; sensor exposure and frame rate are not forced.
+            view.preferredFramesPerSecond = UIScreen.main.maximumFramesPerSecond
             view.autoResizeDrawable = false; view.enableSetNeedsDisplay = false; view.isPaused = true
             view.isAccessibilityElement = false; view.delegate = renderer
             addSubview(view); metalView = view; self.renderer = renderer
@@ -161,10 +163,14 @@ final class CameraPreviewHost: UIView {
         tokens.append(NotificationCenter.default.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in self?.active = true; self?.updateActivity() })
     }
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
-    override func didMoveToWindow() { super.didMoveToWindow(); active = UIApplication.shared.applicationState == .active; updateActivity() }
+    override func didMoveToWindow() {
+        super.didMoveToWindow(); active = UIApplication.shared.applicationState == .active
+        if let screen = window?.screen { metalView?.preferredFramesPerSecond = screen.maximumFramesPerSecond }
+        updateActivity()
+    }
     override func layoutSubviews() {
         super.layoutSubviews(); metalView?.frame = bounds; fallbackView?.frame = bounds
-        guard let pixels = PreviewSizing.drawable(width: Double(bounds.width), height: Double(bounds.height), screenScale: Double(window?.screen.scale ?? UIScreen.main.scale)) else { return }
+        guard let pixels = PreviewSizing.drawable(width: Double(bounds.width), height: Double(bounds.height), screenScale: Double(window?.screen.scale ?? UIScreen.main.scale), maximumEdge: PreviewSizing.nativeDisplayEdge) else { return }
         let size = CGSize(width: pixels.width, height: pixels.height)
         if let metalView, metalView.drawableSize != size { metalView.drawableSize = size }
         performance.configure(renderer: renderer == nil ? "Core Image native fallback" : "Metal GPU", size: size)
@@ -177,7 +183,7 @@ final class CameraPreviewHost: UIView {
     deinit { tokens.forEach { NotificationCenter.default.removeObserver($0) }; fallbackLink?.invalidate() }
     fileprivate func drawFallback() {
         guard !fallbackBusy, active, window != nil, let context = fallbackContext,
-              let pixels = PreviewSizing.drawable(width: Double(bounds.width), height: Double(bounds.height), screenScale: Double(window?.screen.scale ?? 2)),
+              let pixels = PreviewSizing.drawable(width: Double(bounds.width), height: Double(bounds.height), screenScale: Double(window?.screen.scale ?? 2), maximumEdge: PreviewSizing.nativeDisplayEdge),
               let frame = frames.takeLatest() else { return }
         fallbackBusy = true
         let size = CGSize(width: pixels.width, height: pixels.height)
