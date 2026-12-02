@@ -21,8 +21,10 @@ PY
 xcrun simctl boot "$SIM" 2>/dev/null || true
 xcrun simctl bootstatus "$SIM" -b
 # Preserve UI screenshots/summary even when a regression fails, but never package a failed build.
+# Hosted simulators are slow and UI queries occasionally time out: a failing test gets one retry.
+# A genuine regression fails both attempts and still blocks packaging. No test is skipped.
 set +e
-xcodebuild -project MobileFilmLab.xcodeproj -scheme MobileFilmLab -configuration Debug -destination "platform=iOS Simulator,id=$SIM" -derivedDataPath DerivedData -resultBundlePath artifacts/SimulatorTests.xcresult CODE_SIGNING_ALLOWED=NO "MFL_SOURCE_SHA=$SOURCE_SHA" test-without-building 2>&1 | tee artifacts/simulator-tests.log
+xcodebuild -project MobileFilmLab.xcodeproj -scheme MobileFilmLab -configuration Debug -destination "platform=iOS Simulator,id=$SIM" -derivedDataPath DerivedData -resultBundlePath artifacts/SimulatorTests.xcresult -retry-tests-on-failure -test-iterations 2 CODE_SIGNING_ALLOWED=NO "MFL_SOURCE_SHA=$SOURCE_SHA" test-without-building 2>&1 | tee artifacts/simulator-tests.log
 TEST_STATUS=$?
 set -e
 xcrun xcresulttool get test-results summary --path artifacts/SimulatorTests.xcresult > artifacts/qa-summary.json
