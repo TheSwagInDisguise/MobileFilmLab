@@ -1,12 +1,12 @@
-# MobileFilmLab — native iOS companion (beta 3 · native preview pipeline)
+# MobileFilmLab — native iOS companion (beta 4 · iPhone 18 Pro Max optimisations)
 
 Native SwiftUI + AVFoundation + Core Image, alongside the existing native Android app. Target handset: **iPhone 18 Pro Max, public iOS 27**. Deployment floor is iOS 18 because the implementation uses established public APIs; that is not a tested-device list. Photos only. No app-added AI models, generative enhancement, cloud processing, analytics or video/audio recording.
 
-**Development focus:** iOS is now the active platform; the Android app is retained unchanged. The owner has authorised iOS test builds in GitHub Releases. [iOS beta 3 release](https://github.com/TheSwagInDisguise/MobileFilmLab/releases/tag/v0.1.0-ios.beta.3).
+**Development focus:** iOS is now the active platform; the Android app is retained unchanged. The owner has authorised iOS test builds in GitHub Releases. [iOS beta 4 release](https://github.com/TheSwagInDisguise/MobileFilmLab/releases/tag/v0.1.0-ios.beta.4).
 
 **Distribution:** publish the verified, unencrypted, unsigned device IPA in GitHub Releases, then let the owner re-sign/install it with Signulous. Signulous signs compiled IPAs; it does not build this source. No Apple ID, service password, developer certificate or provisioning profile belongs in this repository. No App Store / TestFlight publication is attempted. Signing-service acceptance and installation must be checked by the owner.
 
-## iPhone 18 Pro Max optimisations
+## iPhone 18 Pro Max optimisations (beta 4)
 
 - **120 Hz ProMotion viewfinder.** The app opts in with `CADisableMinimumFrameDurationOnPhone`, and the Metal surface polls at the panel's maximum refresh rate (120 Hz on Pro models, 60 Hz elsewhere). Only newly delivered camera frames are rendered, so this shortens frame-to-glass wait without extra GPU work; it does not force a higher sensor frame rate.
 - **Pixel-for-pixel viewfinder on the 6.9-inch @3x display.** The display drawable bound rises from 1440 to 2048 px so the full-width viewfinder (about 1224 × 1950 px) is no longer upscaled by the compositor. Still-photo dimensions are unchanged.

@@ -1,4 +1,4 @@
-# iOS beta 3 — viewfinder performance
+# iOS beta 3 / beta 4 — viewfinder performance
 
 The owner reported a very laggy viewfinder in beta 2. Source inspection found an explicit `1/12`-second frame gate: the app could not display more than about 12 fresh frames per second even when the camera delivered faster. Each accepted frame was also synchronously rendered to a `CGImage`, wrapped in a `UIImage`, and published through the camera's SwiftUI `ObservableObject`. This describes the old implementation, **not a measured before/after phone benchmark**.
 

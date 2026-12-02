@@ -42,7 +42,7 @@ def validate(path,source=None):
   info=plistlib.loads(z.read(base+'Info.plist'))
   assert info['CFBundleIdentifier']=='com.mobilefilmlab.camera'
   assert info['CFBundleDisplayName']=='MobileFilmLab'
-  assert info['CFBundleShortVersionString']=='0.1.0' and info['CFBundleVersion']=='4'
+  assert info['CFBundleShortVersionString']=='0.1.0' and info['CFBundleVersion']=='5'
   assert info.get('NSCameraUsageDescription') and info.get('NSPhotoLibraryAddUsageDescription') and info.get('NSMotionUsageDescription')
   assert not info.get('UIBackgroundModes') and not info.get('NSMicrophoneUsageDescription')
   assert float(info['MinimumOSVersion'])<=27

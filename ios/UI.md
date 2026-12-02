@@ -1,6 +1,6 @@
 # iOS beta 2 — simpler camera interface
 
-This layout was introduced in beta 2 and is retained in beta 3. [Beta 3 preview performance changes](PERFORMANCE.md).
+This layout was introduced in beta 2 and is retained in beta 3 and beta 4. [Preview performance changes](PERFORMANCE.md). Beta 4 adds Camera Control Exposure and Look controls ([details](README.md#iphone-18-pro-max-optimisations-beta-4)).
 
 This refresh addresses a crowded camera screen and confusing device names. It changes presentation, not the sensor pipeline or the meaning of RAW.
 

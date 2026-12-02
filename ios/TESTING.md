@@ -1,6 +1,6 @@
-# Install and test MobileFilmLab iOS — beta 3 · native preview performance
+# Install and test MobileFilmLab iOS — beta 4 · iPhone 18 Pro Max optimisations
 
-**Target:** iPhone 18 Pro Max, public iOS 27. **App:** MobileFilmLab, `com.mobilefilmlab.camera`, 0.1.0 (4). This is an experimental iOS release, not an App Store release or a certified camera-quality upgrade.
+**Target:** iPhone 18 Pro Max, public iOS 27. **App:** MobileFilmLab, `com.mobilefilmlab.camera`, 0.1.0 (5). This is an experimental iOS release, not an App Store release or a certified camera-quality upgrade.
 
 ## 1. Before installing
 
@@ -33,6 +33,13 @@ Official service information: [Signulous](https://www.signulous.com/). The assis
 - Settings → Advanced → Camera routing → All camera routes & diagnostics → **Live preview** shows the backend, approximate one-second input/completed-render counts, proxy/drawable sizes, one pending slot and replaced-frame/error counters. These are diagnostic counters, not a laboratory FPS/latency benchmark. Do not interpret replaced stale frames as lost still photographs.
 - Record the lens, look, JPEG/RAW format, light level, manual shutter (if any), pipeline and the displayed counters if it still stutters. Do not send private photos unless you choose to. No diagnostics are uploaded by the app.
 - Separately check a saved JPEG/DNG and its dimensions. Preview sizing must not reduce the still output. Very low light, a deliberately long manual shutter and active still/HDR capture can legitimately reduce or interrupt the sensor feed. This release does not claim to eliminate those platform limits or promise 60 FPS.
+
+## Beta 4: ProMotion and Camera Control checks
+
+- In the Live preview diagnostics, the completed-render count should track the camera input count. Panning should feel smoother than beta 3 on a 120 Hz Pro display; the camera feed itself is usually 30 FPS, so do not expect 120 counted frames.
+- Light-press the **Camera Control**: an **Exposure** slider and a **Look** picker should appear. Slide exposure in AUTO and confirm the preview brightens/darkens. Pick a look and confirm the on-screen look name changes; picking a look in the app should move the Camera Control selection too. A full press still takes the photo. There is deliberately no zoom control.
+- Switch lens and front/rear camera, then check the Exposure slider still acts on the new camera.
+- Note any battery or heat difference against beta 3 during a few minutes with the viewfinder open.
 
 ## 4. Capability and workflow checks
 
