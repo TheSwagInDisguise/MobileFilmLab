@@ -1,0 +1,92 @@
+name: Publish iOS release
+# One click from the Actions tab (Run workflow on main): builds, tests and packages the unsigned IPA
+# exactly like "Build iOS IPA", then publishes it as a GitHub pre-release. No Apple signing material is used.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to create, e.g. v0.1.0-ios.beta.5 (notes come from .github/release-notes/<tag>.md)
+        required: true
+      title:
+        description: Release title
+        required: true
+permissions:
+  contents: read
+concurrency:
+  group: ios-release-${{ inputs.tag }}
+  cancel-in-progress: false
+jobs:
+  release:
+    runs-on: macos-26
+    timeout-minutes: 60
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ inputs.tag }}
+      TITLE: ${{ inputs.title }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: Release only from main with an unused iOS tag and committed notes
+        run: |
+          test "$GITHUB_REF" = refs/heads/main
+          case "$TAG" in v*-ios.*) ;; *) echo 'iOS tags look like v0.1.0-ios.beta.5'; exit 1;; esac
+          test -f ".github/release-notes/$TAG.md"
+          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" >/dev/null 2>&1; then echo "Tag $TAG already exists"; exit 1; fi
+      - name: Source checks
+        run: |
+          python3 scripts/check_ios.py
+          python3 scripts/export_catalogue.py --check
+          python3 scripts/check_docs.py
+          python3 -m unittest discover -s scripts -p 'test_*.py'
+      - name: Compile and test shared Swift core
+        run: |
+          xcodebuild -version
+          xcrun swiftc -frontend -parse ios/MobileFilmLab/*.swift ios/MobileFilmLabTests/*.swift ios/MobileFilmLabUITests/*.swift
+          mkdir -p ios/artifacts
+          swift test --package-path ios/Packages/FilmLabCore --parallel --xunit-output "$PWD/ios/artifacts/swift-core-tests.xml" 2>&1 | tee ios/artifacts/swift-core-tests.log
+          test "${PIPESTATUS[0]}" -eq 0
+      - name: Generate native project
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: '1'
+        run: |
+          command -v xcodegen >/dev/null || brew install xcodegen
+          cd ios && xcodegen generate
+      - name: Build, run simulator tests and package unsigned device IPA
+        env:
+          MFL_SOURCE_SHA: ${{ github.sha }}
+        run: bash ios/scripts/build.sh
+      - name: Assemble release assets
+        run: |
+          set -euo pipefail
+          out=ios/release-assets; mkdir -p "$out"
+          cp ios/artifacts/MobileFilmLab-iOS-test-unsigned.ipa ios/artifacts/BUILD-INFO.json ios/artifacts/TESTING-iOS.md "$out/"
+          git archive --format=zip -o "$out/MobileFilmLab-iOS-source.zip" --prefix=MobileFilmLab-iOS-source/ HEAD ios shared scripts LICENSE UPSTREAM_ATTRIBUTION.md .github/workflows
+          (cd ios/artifacts && zip -qr ../release-assets/QA-EVIDENCE.zip *.log *.xml qa-summary.json)
+          python3 - "$out" <<'PY'
+          import json,shutil,sys
+          from pathlib import Path
+          out=Path(sys.argv[1]);shots=Path('ios/artifacts/screenshots')
+          manifest=json.loads((shots/'manifest.json').read_text()) if (shots/'manifest.json').exists() else []
+          for test in manifest:
+              for a in test.get('attachments',[]):
+                  name=a.get('suggestedHumanReadableName','')
+                  if name.startswith('SIMULATOR-'):
+                      shutil.copy(shots/a['exportedFileName'],out/(name.rsplit('_',2)[0]+'.png'))
+          PY
+          (cd "$out" && shasum -a 256 *.ipa *.zip *.json *.md > checksums.txt)
+          ls -la "$out"
+      - name: Publish GitHub pre-release
+        run: |
+          gh release create "$TAG" ios/release-assets/* --target "$GITHUB_SHA" --title "$TITLE" \
+            --notes-file ".github/release-notes/$TAG.md" --prerelease --latest=false
+      - name: Upload QA evidence if anything failed
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-release-qa-${{ github.run_id }}
+          retention-days: 7
+          path: |
+            ios/artifacts/*.log
+            ios/artifacts/*.xml
+            ios/artifacts/screenshots/

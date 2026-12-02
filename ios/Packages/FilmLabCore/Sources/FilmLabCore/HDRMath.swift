@@ -10,8 +10,9 @@ public struct SceneStats: Sendable {
     public init(clipped:Double,percentile:Int,shadows:Double,motion:Double?,uptime:Double) {self.clipped=clipped;self.percentile=percentile;self.shadows=shadows;self.motion=motion;self.uptime=uptime}
 }
 public enum HDRPolicy {
-    public static func plan(base:Exposure,isoRange:ClosedRange<Double>,timeRange:ClosedRange<Double>,quality:Bool,legacy:Bool=false,scene:SceneStats?) -> [Exposure]? {
+    public static func plan(base:Exposure,isoRange:ClosedRange<Double>,timeRange:ClosedRange<Double>,quality:Bool,legacy:Bool=false,burst:Bool=false,scene:SceneStats?) -> [Exposure]? {
         guard base.product>0,base.product.isFinite else {return nil}
+        if burst {return naturalBurst(base:base,isoRange:isoRange,timeRange:timeRange,scene:scene)}
         let stops:Double
         if let s=scene {stops=s.clipped>0.012 ? 1.25 : s.percentile>=245 ? 0.85 : s.percentile>=220 && s.shadows>0.15 ? 0.4 : 0} else {stops=0.67}
         func make(_ target:Double,_ cap:Double,_ long:Bool=false)->Exposure? {
@@ -28,6 +29,40 @@ public enum HDRPolicy {
         if quality,let motion=scene?.motion,motion<=0.055,let long=make(base.product*2,0.25,true),long.product>short.product*1.5 {result += [long,long]}
         return result
     }
+}
+extension HDRPolicy {
+    /// Indigo-style natural burst: several identical, deliberately underexposed frames that are aligned and merged,
+    /// then brought back up with a gentle highlight roll-off. More frames in dim light, shorter shutters when moving.
+    /// Capped at 8 helpers (9 frames with the safety original) for the 20 s / 96 MB capture budgets.
+    public static func naturalBurst(base:Exposure,isoRange:ClosedRange<Double>,timeRange:ClosedRange<Double>,scene:SceneStats?) -> [Exposure]? {
+        guard base.product>0,base.product.isFinite,base.iso>0,base.seconds>0 else {return nil}
+        let moving=(scene?.motion ?? 0)>0.055
+        // Underexpose to protect highlights; more when the scene already clips.
+        let stops:Double
+        if let s=scene {stops=s.clipped>0.012 ? 1.0 : s.percentile>=240 ? 0.67 : 0.5} else {stops=0.67}
+        let target=base.product*pow(2,-stops)
+        let cap=moving ? 0.025 : 0.05
+        let minimum=max(timeRange.lowerBound,target/isoRange.upperBound)
+        let t=clamp(max(min(base.seconds*pow(2,-stops),cap),minimum),timeRange.lowerBound,timeRange.upperBound)
+        let iso=clamp(target/t,isoRange.lowerBound,isoRange.upperBound)
+        let frame=Exposure(iso:iso,seconds:t)
+        guard (0.125...8).contains(base.product/frame.product) else {return nil}
+        let count=iso<200 ? 5 : iso<800 ? 6 : 8
+        return [Exposure](repeating:frame,count:count)
+    }
+}
+public enum DetailMath {
+    /// Approximate residual luminance noise (0–1 sRGB units) after averaging `frames` captures at `iso`.
+    public static func residualNoise(iso:Double,frames:Int)->Double {
+        let single=0.004+0.006*sqrt(clamp(iso,25,25600)/100)
+        return single/sqrt(Double(clamp(frames,1,32)))
+    }
+    /// Coring threshold for the detail pass: below it, differences are treated as noise and not sharpened.
+    public static func sharpenThreshold(iso:Double,frames:Int)->Double {clamp(residualNoise(iso:iso,frames:frames)*2.2,0.004,0.06)}
+    /// Restrained sharpening: stronger when the merge removed noise, softer for noisy single frames.
+    public static func sharpenAmount(iso:Double,frames:Int)->Double {clamp(0.85-residualNoise(iso:iso,frames:frames)*12,0.35,0.8)}
+    /// Residual noise-reduction level for CINoiseReduction; tiny after a good merge so texture is kept.
+    public static func noiseLevel(iso:Double,frames:Int)->Double {clamp(residualNoise(iso:iso,frames:frames)*0.9,0.002,0.03)}
 }
 public struct AlignmentField: Sendable {
     public var cols:Int,rows:Int,step:Int

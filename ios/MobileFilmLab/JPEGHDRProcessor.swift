@@ -19,7 +19,7 @@ final class JPEGHDRProcessor {
         for i in luma.indices {luma[i]=UInt8((Int(bytes[i*4])*54+Int(bytes[i*4+1])*183+Int(bytes[i*4+2])*19)>>8)}
         return Raster(image:image,width:w,height:h,luma:luma)
     }
-    func merge(_ burst:PhotoBurst) throws -> (image:CIImage,note:String) {
+    func merge(_ burst:PhotoBurst) throws -> (image:CIImage,note:String,frames:Int) {
         let legacy=burst.pipeline == .legacyFusion
         guard let safety=burst.frames.first,let safetyData=safety.jpeg else {throw FilmError.invalid("Missing safety JPEG")}
         let shortIndices=burst.shorts
@@ -104,7 +104,8 @@ final class JPEGHDRProcessor {
             }
         }
         let image=CIImage(bitmapData:Data(output),bytesPerRow:width*4,size:CGSize(width:width,height:height),format:.RGBA8,colorSpace:PhotoProcessor.colourSpace)
-        return (image,"\(legacy ? "Experimental fusion" : "Motion-rejected JPEG HDR"): \(1+helpers.count) aligned frames; conventional sRGB merge, not RAW HDR+; ~12 MP cap")
+        let label=legacy ? "Experimental fusion" : burst.pipeline == .naturalBurst ? "Natural burst merge" : "Motion-rejected JPEG HDR"
+        return (image,"\(label): \(1+helpers.count) aligned frames; conventional sRGB merge, not RAW HDR+; ~12 MP cap",1+helpers.count)
     }
     private func safetyCheck() throws {
         if ProcessInfo.processInfo.thermalState == .serious || ProcessInfo.processInfo.thermalState == .critical {throw FilmError.invalid("Device temperature guard")}

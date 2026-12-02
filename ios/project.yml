@@ -24,7 +24,7 @@ settings:
     CLANG_ENABLE_MODULES: YES
     GENERATE_INFOPLIST_FILE: YES
     MARKETING_VERSION: 0.1.0
-    CURRENT_PROJECT_VERSION: '5'
+    CURRENT_PROJECT_VERSION: '6'
   configs:
     # Device IPA (Release, arm64 only): whole-module optimisation, no testability shims, dead-code stripping.
     # Simulator tests use the Debug configuration and keep ENABLE_TESTABILITY.
@@ -49,7 +49,7 @@ targets:
         CFBundleName: MobileFilmLab
         CFBundleIdentifier: com.mobilefilmlab.camera
         CFBundleShortVersionString: '0.1.0'
-        CFBundleVersion: '5'
+        CFBundleVersion: '6'
         MFLSourceSHA: $(MFL_SOURCE_SHA)
         ITSAppUsesNonExemptEncryption: false
         LSRequiresIPhoneOS: true

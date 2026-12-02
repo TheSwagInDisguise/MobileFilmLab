@@ -29,6 +29,35 @@ final class ProcessingTests:XCTestCase {
     }
     func testRAWBytesUnchangedAndNoFakeJPEG() throws {var p=CapturePreferences();p.format = .raw;var f=frame(fixture());let raw=Data([73,73,42,0,4,5,6]);f.raw=raw;let out=try PhotoProcessor().process(PhotoBurst(frames:[f],pipeline:.original),recipe:Catalogue.load().recipes[0],preferences:p);XCTAssertEqual(out.raw,raw);XCTAssertNil(out.data)}
     func testHDRIncompleteFallsBackToSafetyBytes() throws {let data=fixture();let out=try PhotoProcessor().process(PhotoBurst(frames:[frame(data)],pipeline:.smartHDR),recipe:Catalogue.load().recipes[0],preferences:CapturePreferences());XCTAssertEqual(out.data,data);XCTAssertTrue(out.note.contains("fallback"))}
+    func testNaturalBurstFallbackStillCleansAndSharpensWithoutChangingSize() throws {
+        let data=fixture();let recipe=try Catalogue.load().recipes[0]
+        let out=try PhotoProcessor().process(PhotoBurst(frames:[frame(data)],pipeline:.naturalBurst),recipe:recipe,preferences:CapturePreferences())
+        XCTAssertNotEqual(out.data,data);XCTAssertEqual(out.width,192);XCTAssertEqual(out.height,256)
+        XCTAssertTrue(out.note.contains("fallback"));XCTAssertTrue(out.note.contains("clean & sharpen (1-frame"))
+    }
+    func testNaturalBurstMergesFramesAndKeepsColourClose() throws {
+        let data=fixture();let frames=(0..<6).map {frame(data,id:Int64($0+1))}
+        let out=try PhotoProcessor().process(PhotoBurst(frames:frames,shorts:[1,2,3,4,5],pipeline:.naturalBurst),recipe:Catalogue.load().recipes[0],preferences:CapturePreferences())
+        XCTAssertTrue(out.note.contains("Natural burst merge: 5 aligned frames"));XCTAssertTrue(out.note.contains("(5-frame"))
+        let context=PhotoProcessor().context
+        let a=try XCTUnwrap(PhotoProcessor.upright(data)),b=try XCTUnwrap(PhotoProcessor.upright(XCTUnwrap(out.data)))
+        var x=[UInt8](repeating:0,count:192*256*4),y=x
+        context.render(a,toBitmap:&x,rowBytes:192*4,bounds:a.extent,format:.RGBA8,colorSpace:PhotoProcessor.colourSpace)
+        context.render(b,toBitmap:&y,rowBytes:192*4,bounds:b.extent,format:.RGBA8,colorSpace:PhotoProcessor.colourSpace)
+        var total=0;for i in stride(from:0,to:x.count,by:4) {for c in 0..<3 {total+=abs(Int(x[i+c])-Int(y[i+c]))}}
+        XCTAssertLessThan(Double(total)/Double(192*256*3),10,"Clean & sharpen must stay natural, not restyle the photo")
+    }
+    func testDetailPassLiftsEdgesButLeavesFlatAreasAlone() throws {
+        let w=64,h=32;var bytes=[UInt8](repeating:255,count:w*h*4)
+        for y in 0..<h {for x in 0..<w {let v:UInt8=x<w/2 ? 90 : 170;let i=(y*w+x)*4;bytes[i]=v;bytes[i+1]=v;bytes[i+2]=v}}
+        let image=CIImage(bitmapData:Data(bytes),bytesPerRow:w*4,size:CGSize(width:w,height:h),format:.RGBA8,colorSpace:PhotoProcessor.colourSpace)
+        let sharp=try PhotoProcessor.cleanAndSharpen(image,iso:100,frames:6)
+        var out=[UInt8](repeating:0,count:w*h*4)
+        PhotoProcessor().context.render(sharp,toBitmap:&out,rowBytes:w*4,bounds:sharp.extent,format:.RGBA8,colorSpace:PhotoProcessor.colourSpace)
+        let row=16*w
+        XCTAssertLessThan(Int(out[(row+w/2-1)*4]),90,"Dark side of the edge should get darker");XCTAssertGreaterThan(Int(out[(row+w/2)*4]),170,"Bright side should get brighter")
+        XCTAssertLessThanOrEqual(abs(Int(out[(row+5)*4])-90),2);XCTAssertLessThanOrEqual(abs(Int(out[(row+w-6)*4])-170),2)
+    }
     func testMatrixUsesSRGBByteMath() throws {
         let cg=CIImage(color:CIColor(red:100.0/255,green:140.0/255,blue:180.0/255)).cropped(to:CGRect(x:0,y:0,width:2,height:2));var recipe=try Catalogue.load().recipes[0];recipe.con=2
         let actual=PhotoProcessor.matrix(cg,recipe:recipe,preferences:CapturePreferences());var bytes=[UInt8](repeating:0,count:16)

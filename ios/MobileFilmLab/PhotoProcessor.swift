@@ -21,6 +21,31 @@ final class PhotoProcessor {
             return premultiply(vec4(clamp(rgba.rgb + vec3(delta), 0.0, 1.0), rgba.a));
         }
         """)
+    // Noise-aware luminance detail: an unsharp-mask difference with a coring threshold, so differences smaller
+    // than the estimated residual noise are left alone and only real edges/texture are lifted. Halo-limited.
+    private static let detailKernel=CIColorKernel(source:"""
+        kernel vec4 filmLabDetail(__sample photograph, __sample blurred, float amount, float threshold) {
+            vec4 rgba = unpremultiply(photograph);
+            vec4 soft = unpremultiply(blurred);
+            vec3 weights = vec3(0.2126, 0.7152, 0.0722);
+            float difference = dot(rgba.rgb, weights) - dot(soft.rgb, weights);
+            float cored = sign(difference) * max(abs(difference) - threshold, 0.0);
+            float lift = clamp(cored * amount, -0.07, 0.07);
+            return premultiply(vec4(clamp(rgba.rgb + vec3(lift), 0.0, 1.0), rgba.a));
+        }
+        """)
+    /// Natural-burst finish: light residual noise reduction, then restrained noise-aware sharpening.
+    /// Conventional filters only; strength follows the measured ISO and how many frames were merged.
+    static func cleanAndSharpen(_ image:CIImage,iso:Double,frames:Int) throws -> CIImage {
+        let extent=image.extent
+        var result=image.clampedToExtent().applyingFilter("CINoiseReduction",parameters:["inputNoiseLevel":DetailMath.noiseLevel(iso:iso,frames:frames),"inputSharpness":0.0]).cropped(to:extent)
+        let radius=max(0.8,min(2.0,max(extent.width,extent.height)/3000))
+        let blurred=result.clampedToExtent().applyingFilter("CIGaussianBlur",parameters:[kCIInputRadiusKey:radius]).cropped(to:extent)
+        guard let kernel=detailKernel else {throw FilmError.invalid("Detail renderer unavailable")}
+        guard let sharpened=kernel.apply(extent:extent,arguments:[result,blurred,DetailMath.sharpenAmount(iso:iso,frames:frames),DetailMath.sharpenThreshold(iso:iso,frames:frames)]) else {throw FilmError.invalid("Detail renderer failed")}
+        result=sharpened
+        return result
+    }
     static func grain(_ image:CIImage,amount:Double,seed:TimeInterval) throws -> CIImage {
         guard amount>0 else {return image}
         // Coordinate-hash luminance noise has bounded, zero-centred RGB deltas;
@@ -49,21 +74,27 @@ final class PhotoProcessor {
         guard let first=burst.frames.first else {throw FilmError.invalid("No camera image")}
         guard p.format.writesJPEG else {guard let raw=first.raw else {throw FilmError.invalid("Camera returned no DNG")};return ProcessedPhoto(data:nil,raw:raw,original:nil,width:0,height:0,note:burst.note+"; recipe is not baked into DNG")}
         guard let jpeg=first.jpeg,let original=Self.upright(jpeg) else {throw FilmError.invalid("JPEG decoder failed; DNG capture, if any, has not been discarded")}
-        var image=original,note=burst.note,hdr=false
+        var image=original,note=burst.note,hdr=false,merged=1
+        let natural=burst.pipeline == .naturalBurst
         if burst.pipeline != .original {
             if let fallback=burst.fallback {note+="; HDR safety fallback: \(fallback)"}
             else {
-                do {let result=try JPEGHDRProcessor(context:context).merge(burst);image=result.image;note+="; \(result.note)";hdr=true}
+                do {let result=try JPEGHDRProcessor(context:context).merge(burst);image=result.image;note+="; \(result.note)";hdr=true;merged=result.frames}
                 catch {context.clearCaches();image=original;note+="; HDR safety fallback: \(error.localizedDescription)"}
             }
         }
         let isIdentity=ColourMatrix.recipe(recipe,red:p.red,green:p.green,blue:p.blue).isIdentity
-        if !hdr && !p.balanced && p.crop==1 && p.grain==0 && !p.enlarge28 && isIdentity && recipe.sharp<=0 {
+        if !natural && !hdr && !p.balanced && p.crop==1 && p.grain==0 && !p.enlarge28 && isIdentity && recipe.sharp<=0 {
             return ProcessedPhoto(data:jpeg,raw:first.raw,original:nil,width:Int(original.extent.width),height:Int(original.extent.height),note:note+"; Original JPEG bytes preserved; no app grade")
         }
         image=Self.crop(image,factor:p.crop)
         if p.crop>1 {note+="; \(String(format:"%0.1f",p.crop))× JPEG-only native-pixel centre crop"}
-        if p.balanced && !hdr {
+        if natural {
+            // Use the merged reference ISO when available; a fallback single frame gets single-frame strength.
+            let iso=(hdr ? burst.shorts.first.flatMap {burst.frames.indices.contains($0) ? burst.frames[$0].iso : nil} : nil) ?? first.iso ?? 100
+            image=try Self.cleanAndSharpen(image,iso:iso,frames:merged)
+            note+="; natural clean & sharpen (\(merged)-frame noise model)"
+        } else if p.balanced && !hdr {
             let iso=first.iso ?? 100,strength=clamp(log2(max(100,iso)/100)/8,0,1)
             image=image.applyingFilter("CINoiseReduction",parameters:["inputNoiseLevel":0.006+strength*0.02,"inputSharpness":0.2])
             image=image.applyingFilter("CIHighlightShadowAdjust",parameters:["inputShadowAmount":0.10+strength*0.06,"inputHighlightAmount":0.95])

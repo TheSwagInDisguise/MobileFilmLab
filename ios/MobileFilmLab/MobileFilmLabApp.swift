@@ -9,6 +9,11 @@ import FilmLabCore
         CameraView().environmentObject(store).environmentObject(camera).preferredColorScheme(.dark)
             .task {
                 camera.onLookPicked={id in if let r=store.allRecipes.first(where:{$0.id==id}),r != store.selected {store.select(r)}}
+                // Beta 5: move an untouched Original JPEG setting onto the new Natural burst default once.
+                if !UserDefaults.standard.bool(forKey:"mfl.naturalBurstDefaultApplied") {
+                    UserDefaults.standard.set(true,forKey:"mfl.naturalBurstDefaultApplied")
+                    if store.preferences.pipeline == .original && !store.preferences.format.writesRaw {store.preferences.pipeline = .naturalBurst;store.normalize()}
+                }
                 syncLookControl();camera.updateLook(store.selected,store.preferences);camera.start()
             }
             .onChange(of:phase) {_,phase in camera.setForeground(phase == .active)}

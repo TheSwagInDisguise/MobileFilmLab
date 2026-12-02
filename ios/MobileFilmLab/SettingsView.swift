@@ -25,7 +25,7 @@ struct SettingsView: View {
                     Toggle("Buffered capture", isOn: $store.preferences.responsive)
                         .disabled(!camera.capabilities.responsive || store.preferences.format.writesRaw || store.preferences.pipeline != .original)
                     DisclosureGroup("How these modes work") {
-                        Text("Original uses the camera's quality-prioritised JPEG. Smart / Quality HDR add sequential, locally aligned JPEG exposures with motion rejection and a safety Original. This is not proprietary stock Night mode or a guaranteed quality improvement. RAW stays single-exposure.")
+                        Text("Natural burst (default) captures several underexposed frames, aligns and merges them to cut noise and protect highlights, then applies light noise reduction and noise-aware sharpening. It is a conventional, Project Indigo-style multi-frame approach with no AI; flash, manual exposure or too much motion fall back to one frame that is still cleaned and sharpened. Original uses the camera's quality-prioritised JPEG. Smart / Quality HDR add sequential, locally aligned JPEG exposures with motion rejection and a safety Original. This is not proprietary stock Night mode or a guaranteed quality improvement. RAW stays single-exposure.")
                         Text("Balanced adds conventional noise reduction and tone adjustment; it is skipped after a successful HDR merge. Buffered capture uses public iOS APIs where supported, not Android PRIVATE reprocessing. Only one app save transaction runs at a time.")
                     }.font(.footnote).foregroundStyle(.secondary)
                 }

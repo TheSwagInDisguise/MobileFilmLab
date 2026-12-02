@@ -32,7 +32,7 @@ def main():
  assert (ROOT/'ios/Packages/FilmLabCore/Tests/FilmLabCoreTests/LensPresentationTests.swift').is_file()
  # Preview performance must not be fixed by silently lowering still-photo quality or removing live looks.
  photo=json.loads((ROOT/'shared/ios-photo-baseline.json').read_text())
- for path,digest in photo['sha256'].items():assert hashlib.sha256((ROOT/path).read_bytes()).hexdigest()==digest,f'Photo pipeline changed in preview-only release: {path}'
+ for path,digest in photo['sha256'].items():assert hashlib.sha256((ROOT/path).read_bytes()).hexdigest()==digest,f'Photo pipeline changed without updating shared/ios-photo-baseline.json: {path}'
  transaction=controller[controller.index('    func capture(_ preferences:'):controller.index('    func captureOutput(')]
  assert hashlib.sha256(transaction.encode()).hexdigest()==photo['capture_transaction_sha256'],'Still/HDR capture transaction unexpectedly changed'
  frame_path=controller[controller.index('    func captureOutput('):controller.index('    #if DEBUG && targetEnvironment(simulator)\n    var isShowingLensFixture:')]

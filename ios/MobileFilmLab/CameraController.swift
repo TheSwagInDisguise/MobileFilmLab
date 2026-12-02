@@ -414,7 +414,7 @@ final class CameraController:NSObject,ObservableObject,AVCaptureVideoDataOutputS
             guard let iso=frame.iso,let seconds=frame.seconds else {t.fallback="Exposure metadata unavailable";finish();return}
             lock.lock();let s=scene;lock.unlock()
             let fresh=s.flatMap {ProcessInfo.processInfo.systemUptime-$0.uptime<1.5 ? $0 : nil}
-            guard let plan=HDRPolicy.plan(base:Exposure(iso:iso,seconds:seconds),isoRange:Double(d.activeFormat.minISO)...Double(d.activeFormat.maxISO),timeRange:CMTimeGetSeconds(d.activeFormat.minExposureDuration)...CMTimeGetSeconds(d.activeFormat.maxExposureDuration),quality:t.preferences.pipeline == .qualityHDR,legacy:t.preferences.pipeline == .legacyFusion,scene:fresh) else {t.fallback="Cannot meet safe HDR exposure plan";finish();return}
+            guard let plan=HDRPolicy.plan(base:Exposure(iso:iso,seconds:seconds),isoRange:Double(d.activeFormat.minISO)...Double(d.activeFormat.maxISO),timeRange:CMTimeGetSeconds(d.activeFormat.minExposureDuration)...CMTimeGetSeconds(d.activeFormat.maxExposureDuration),quality:t.preferences.pipeline == .qualityHDR,legacy:t.preferences.pipeline == .legacyFusion,burst:t.preferences.pipeline == .naturalBurst,scene:fresh) else {t.fallback="Cannot meet safe HDR exposure plan";finish();return}
             t.plan=plan
             do {try d.lockForConfiguration();if d.isFocusModeSupported(.locked) {d.focusMode = .locked};if d.isWhiteBalanceModeSupported(.locked) {d.whiteBalanceMode = .locked};d.unlockForConfiguration()} catch {t.fallback="Could not lock camera for HDR";finish();return}
         }
@@ -423,7 +423,7 @@ final class CameraController:NSObject,ObservableObject,AVCaptureVideoDataOutputS
         let next=t.plan[index]
         do {
             try d.lockForConfiguration()
-            d.setExposureModeCustom(duration:CMTime(seconds:next.seconds,preferredTimescale:1000000000),iso:Float(next.iso)) {[weak self,weak t] _ in self?.queue.async {guard let self,let t,self.transaction === t else {return};self.publish {self.status="HDR frame \(t.frames.count)/\(t.plan.count+1)…"};self.takePhoto(t,helper:next)}}
+            d.setExposureModeCustom(duration:CMTime(seconds:next.seconds,preferredTimescale:1000000000),iso:Float(next.iso)) {[weak self,weak t] _ in self?.queue.async {guard let self,let t,self.transaction === t else {return};self.publish {self.status="\(t.preferences.pipeline == .naturalBurst ? "Burst" : "HDR") frame \(t.frames.count)/\(t.plan.count+1)…"};self.takePhoto(t,helper:next)}}
             d.unlockForConfiguration()
         } catch {t.fallback="HDR exposure could not be set";finish()}
     }

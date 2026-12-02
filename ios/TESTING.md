@@ -1,6 +1,6 @@
-# Install and test MobileFilmLab iOS — beta 4 · iPhone 18 Pro Max optimisations
+# Install and test MobileFilmLab iOS — beta 5 · Natural burst processing
 
-**Target:** iPhone 18 Pro Max, public iOS 27. **App:** MobileFilmLab, `com.mobilefilmlab.camera`, 0.1.0 (5). This is an experimental iOS release, not an App Store release or a certified camera-quality upgrade.
+**Target:** iPhone 18 Pro Max, public iOS 27. **App:** MobileFilmLab, `com.mobilefilmlab.camera`, 0.1.0 (6). This is an experimental iOS release, not an App Store release or a certified camera-quality upgrade.
 
 ## 1. Before installing
 
@@ -33,6 +33,12 @@ Official service information: [Signulous](https://www.signulous.com/). The assis
 - Settings → Advanced → Camera routing → All camera routes & diagnostics → **Live preview** shows the backend, approximate one-second input/completed-render counts, proxy/drawable sizes, one pending slot and replaced-frame/error counters. These are diagnostic counters, not a laboratory FPS/latency benchmark. Do not interpret replaced stale frames as lost still photographs.
 - Record the lens, look, JPEG/RAW format, light level, manual shutter (if any), pipeline and the displayed counters if it still stutters. Do not send private photos unless you choose to. No diagnostics are uploaded by the app.
 - Separately check a saved JPEG/DNG and its dimensions. Preview sizing must not reduce the still output. Very low light, a deliberately long manual shutter and active still/HDR capture can legitimately reduce or interrupt the sensor feed. This release does not claim to eliminate those platform limits or promise 60 FPS.
+
+## Beta 5: Natural burst checks
+
+- After updating, Settings → Capture pipeline should show **Natural burst · clean & sharp** (an untouched Original setting is moved over once). The viewfinder badge reads **BURST**.
+- Hold still for about a second while the status shows "Burst frame n/…". Compare against **Original** on the same static scene: look for less noise in shadows and sky, crisper fine texture, no halos on high-contrast edges and no ghosting on moving people or leaves.
+- Try dim indoor light (more frames, bigger benefit), a moving subject, and flash on (should fall back to one frame, still sharpened). The photo info note says how many frames were merged.
 
 ## Beta 4: ProMotion and Camera Control checks
 

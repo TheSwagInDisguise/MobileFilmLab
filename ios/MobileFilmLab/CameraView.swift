@@ -124,7 +124,7 @@ struct CameraView: View {
                 VStack {
                     HStack(alignment: .top) {
                         if store.preferences.format.writesRaw || store.preferences.pipeline != .original {
-                            Text(store.preferences.format.writesRaw ? (store.preferences.format.usesProRAW ? "ProRAW" : "RAW") : "HDR")
+                            Text(store.preferences.format.writesRaw ? (store.preferences.format.usesProRAW ? "ProRAW" : "RAW") : store.preferences.pipeline == .naturalBurst ? "BURST" : "HDR")
                                 .font(.system(size: 10, weight: .semibold)).padding(.horizontal, 10).padding(.vertical, 7)
                                 .background(.black.opacity(0.45), in: Capsule())
                         }

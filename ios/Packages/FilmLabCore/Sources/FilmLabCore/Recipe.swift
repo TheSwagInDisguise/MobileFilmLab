@@ -40,13 +40,13 @@ public enum CaptureFormat: String, Codable, CaseIterable, Identifiable, Sendable
     public var usesProRAW: Bool {self == .proRAW || self == .proRAWJPEG}
 }
 public enum CapturePipeline: String,Codable,CaseIterable,Identifiable,Sendable {
-    case original,smartHDR,qualityHDR,legacyFusion
+    case original,naturalBurst,smartHDR,qualityHDR,legacyFusion
     public var id: String {rawValue}
-    public var label: String {switch self {case .original:return "Apple quality · Original";case .smartHDR:return "Smart HDR · handheld";case .qualityHDR:return "Quality HDR · still scenes";case .legacyFusion:return "3-frame fusion · experimental"}}
+    public var label: String {switch self {case .original:return "Apple quality · Original";case .naturalBurst:return "Natural burst · clean & sharp";case .smartHDR:return "Smart HDR · handheld";case .qualityHDR:return "Quality HDR · still scenes";case .legacyFusion:return "3-frame fusion · experimental"}}
 }
 public struct CapturePreferences: Codable, Equatable, Sendable {
     public var format: CaptureFormat = .jpeg
-    public var pipeline: CapturePipeline = .original
+    public var pipeline: CapturePipeline = .naturalBurst
     public var grain=0
     public var balanced=false,maximum=false,saveOriginal=false,responsive=false,compare=false,haptics=true,enlarge28=false,saveToPhotos=true
     public var grid="Thirds"

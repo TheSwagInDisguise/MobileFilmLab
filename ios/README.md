@@ -1,10 +1,21 @@
-# MobileFilmLab — native iOS companion (beta 4 · iPhone 18 Pro Max optimisations)
+# MobileFilmLab — native iOS companion (beta 5 · Natural burst processing)
 
 Native SwiftUI + AVFoundation + Core Image, alongside the existing native Android app. Target handset: **iPhone 18 Pro Max, public iOS 27**. Deployment floor is iOS 18 because the implementation uses established public APIs; that is not a tested-device list. Photos only. No app-added AI models, generative enhancement, cloud processing, analytics or video/audio recording.
 
-**Development focus:** iOS is now the active platform; the Android app is retained unchanged. The owner has authorised iOS test builds in GitHub Releases. [iOS beta 4 release](https://github.com/TheSwagInDisguise/MobileFilmLab/releases/tag/v0.1.0-ios.beta.4).
+**Development focus:** iOS is now the active platform; the Android app is retained unchanged. The owner has authorised iOS test builds in GitHub Releases. [iOS beta 5 release](https://github.com/TheSwagInDisguise/MobileFilmLab/releases/tag/v0.1.0-ios.beta.5).
 
 **Distribution:** publish the verified, unencrypted, unsigned device IPA in GitHub Releases, then let the owner re-sign/install it with Signulous. Signulous signs compiled IPAs; it does not build this source. No Apple ID, service password, developer certificate or provisioning profile belongs in this repository. No App Store / TestFlight publication is attempted. Signing-service acceptance and installation must be checked by the owner.
+
+## Natural burst: clean & sharp (beta 5)
+
+**Natural burst · clean & sharp** is now the default JPEG mode. It follows the same idea as Adobe's Project Indigo camera, using conventional algorithms only:
+
+1. **Underexposed burst.** After the safety Original, 5 to 8 identical frames are taken about ½–1 stop under, so highlights are protected. Dim light gets more frames; detected hand motion keeps shutters at 1/40 s or faster.
+2. **Align and merge.** The existing tile-aligned, motion-rejecting merge averages the frames in linear light, which cuts noise roughly by the square root of the frame count. Moving subjects fall back to the reference frame instead of ghosting.
+3. **Natural tone.** The merge is brought back to the metered brightness with a gentle highlight roll-off rather than aggressive HDR flattening.
+4. **Clean & sharpen.** A light, ISO- and frame-count-aware residual noise reduction, then a luminance-only unsharp mask with a noise threshold (coring): differences smaller than the estimated noise are not sharpened, and halos are capped.
+
+Flash, manual exposure, RAW or too much motion fall back to a single frame, which still receives the clean & sharpen pass at single-frame strength. **Original** remains available in Settings → Capture pipeline and still preserves the camera's JPEG bytes. Output is about 12 MP, like the other merge modes. This is not Adobe's code, Bayer-domain merging or super-resolution, and there is no AI.
 
 ## iPhone 18 Pro Max optimisations (beta 4)
 
