@@ -5,11 +5,13 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: Release tag to create, e.g. v0.1.0-ios.beta.5 (notes come from .github/release-notes/<tag>.md)
+        description: Release tag to create (notes come from .github/release-notes/<tag>.md)
         required: true
+        default: v0.1.0-ios.beta.5
       title:
         description: Release title
         required: true
+        default: MobileFilmLab iOS 0.1.0 beta 5 — Natural burst
 permissions:
   contents: read
 concurrency:
