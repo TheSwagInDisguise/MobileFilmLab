@@ -67,7 +67,7 @@ final class CameraController:NSObject,ObservableObject,AVCaptureVideoDataOutputS
     private var lastAnalysis = -Double.infinity, lastThumbnail = -Double.infinity, lastTelemetry = -Double.infinity
     private var announcedPreview = false
     private var tokens:[NSObjectProtocol]=[]
-    private var configured=false,foreground=true
+    private var configured=false,foreground=true,viewfinderPaused=false
     // Camera Control (iPhone 16 and later, including the iPhone 18 Pro Max target). Owned by `queue`.
     private var lookControlIDs:[String]=[],lookControlTitles:[String]=[],lookControlIndex=0
     private var lookPicker:AVCaptureIndexPicker?
@@ -120,7 +120,7 @@ final class CameraController:NSObject,ObservableObject,AVCaptureVideoDataOutputS
         }
     }
     private func startAuthorized() {
-        guard foreground,AVCaptureDevice.authorizationStatus(for:.video) == .authorized else {return}
+        guard foreground,!viewfinderPaused,AVCaptureDevice.authorizationStatus(for:.video) == .authorized else {return}
         do {
             if !configured {
                 let discovery=AVCaptureDevice.DiscoverySession(deviceTypes:[.builtInWideAngleCamera,.builtInUltraWideCamera,.builtInTelephotoCamera,.builtInDualCamera,.builtInDualWideCamera,.builtInTripleCamera,.builtInTrueDepthCamera],mediaType:.video,position:.unspecified)
@@ -324,15 +324,32 @@ final class CameraController:NSObject,ObservableObject,AVCaptureVideoDataOutputS
         self.publish {self.focusPoint=point}
     } catch {self.publish {self.status=error.localizedDescription}}}}
     func setFlash(_ choice:FlashChoice) {queue.async {guard self.transaction==nil,let d=self.input?.device else {return};self.flash=choice;do {try d.lockForConfiguration();defer {d.unlockForConfiguration()};if d.hasTorch {d.torchMode=choice == .torch && d.isTorchAvailable ? .on : .off}} catch {self.publish {self.status=error.localizedDescription}}}}
+    /// Battery: stop the camera, sensor fusion and preview while a full-screen task (the gallery) hides the viewfinder.
+    /// Never interrupts a capture in progress; the session restarts when the viewfinder is shown again.
+    func setViewfinderPaused(_ paused:Bool) {
+        #if DEBUG && targetEnvironment(simulator)
+        if isShowingLensFixture { return }
+        #endif
+        queue.async {
+            self.viewfinderPaused=paused
+            if paused {
+                guard self.transaction==nil,self.pending.isEmpty else {return}
+                if self.session.isRunning {self.session.stopRunning()}
+                self.motion.stopDeviceMotionUpdates();self.resetPreview();self.publish {self.ready=false;self.status="Camera paused"}
+            } else {self.startAuthorized()}
+        }
+    }
     private func startMotion() {
         guard motion.isDeviceMotionAvailable,!motion.isDeviceMotionActive else {return}
-        motion.deviceMotionUpdateInterval=0.1
+        // 10 Hz is enough for the level and handheld guards; 5 Hz in Low Power Mode.
+        motion.deviceMotionUpdateInterval=ProcessInfo.processInfo.isLowPowerModeEnabled ? 0.2 : 0.1
         motion.startDeviceMotionUpdates(to:motionQueue) {[weak self] data,_ in guard let self,let data else {return};let r=data.rotationRate
             self.lock.lock();self.rotation=sqrt(r.x*r.x+r.y*r.y+r.z*r.z);let level = self.previewPrefs.level;self.lock.unlock()
             let angle = atan2(data.gravity.x,-data.gravity.y)*180/Double.pi
             self.publish {
                 if !self.motionAvailable { self.motionAvailable = true }
-                if level && abs(self.roll - angle) >= 0.15 { self.roll = angle }
+                // Coarser threshold avoids redrawing the camera screen for imperceptible level changes.
+                if level && abs(self.roll - angle) >= 0.3 { self.roll = angle }
             }
         }
     }
@@ -455,7 +472,10 @@ final class CameraController:NSObject,ObservableObject,AVCaptureVideoDataOutputS
         previewFrames.offer(CameraPreviewFrame(image: before ? framed : grade.apply(framed), receivedAt: now))
         if !announcedPreview { announcedPreview = true; publish { self.hasPreview = true } }
         // Histogram/HDR statistics and thumbnails cannot block camera delivery or build a stale-frame queue.
-        if analyze && now - lastAnalysis >= 0.25 {
+        // Scene statistics feed burst/HDR planning (fresh within 1.5 s); 2 Hz is enough, 1 Hz in Low Power Mode.
+        // PRO keeps 4 Hz for a responsive histogram.
+        let analysisInterval = telemetry ? 0.25 : ProcessInfo.processInfo.isLowPowerModeEnabled ? 1.0 : 0.5
+        if analyze && now - lastAnalysis >= analysisInterval {
             lastAnalysis = now
             analysisWorker.submit(PreviewAnalysisRequest(image: image, motion: movement, uptime: now, epoch: epoch, histogram: telemetry))
         }

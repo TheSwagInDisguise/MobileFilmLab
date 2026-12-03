@@ -46,7 +46,7 @@ def validate(path,source=None):
   assert info.get('NSCameraUsageDescription') and info.get('NSPhotoLibraryAddUsageDescription') and info.get('NSMotionUsageDescription')
   assert not info.get('UIBackgroundModes') and not info.get('NSMicrophoneUsageDescription')
   assert float(info['MinimumOSVersion'])<=27
-  assert info.get('CADisableMinimumFrameDurationOnPhone') is True,'ProMotion 120 Hz opt-in missing'
+  assert not info.get('CADisableMinimumFrameDurationOnPhone'),'Battery: the viewfinder must not unlock 120 Hz'
   if source:assert info.get('MFLSourceSHA')==source,'Wrong source commit'
   assert not any(n.endswith(('.mobileprovision','.p12','.jks','.keystore')) for n in names),'Signing material/profile unexpectedly included'
   executable=z.read(base+info['CFBundleExecutable'])

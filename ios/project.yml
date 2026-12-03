@@ -57,8 +57,6 @@ targets:
           UIColorName: ''
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         UIRequiresFullScreen: true
-        # Unlocks 120 Hz ProMotion drawing for the Metal viewfinder (iPhone apps are otherwise capped at 60 Hz).
-        CADisableMinimumFrameDurationOnPhone: true
         UIFileSharingEnabled: true
         LSSupportsOpeningDocumentsInPlace: true
         NSCameraUsageDescription: MobileFilmLab takes photographs with the camera and shows live recipe previews. It does not record video or audio.

@@ -20,9 +20,10 @@ def main():
  workflow=(ROOT/'.github/workflows/ios-test.yml').read_text();assert 'workflow_dispatch:' in workflow and 'contents: read' in workflow
  assert not any(k in workflow for k in ['gh release create','create-release','contents: write','APPLE_ID','SIGNULOUS_PASSWORD'])
  assert (ROOT/'ios/TESTING.md').is_file()
- assert 'CADisableMinimumFrameDurationOnPhone: true' in project, 'ProMotion viewfinder needs the 120 Hz Info.plist opt-in'
+ assert 'CADisableMinimumFrameDurationOnPhone' not in project, 'Battery: do not unlock 120 Hz for a ~30 FPS camera feed'
  assert 'AVCaptureSystemZoomSlider' not in (ROOT/'ios/MobileFilmLab/CameraController.swift').read_text(), 'Camera Control must not add hidden digital zoom; lenses and crop stay explicit'
  view=(ROOT/'ios/MobileFilmLab/CameraView.swift').read_text()
+ assert 'camera.setViewfinderPaused(open)' in view, 'Battery: pause the camera while the gallery covers the viewfinder'
  assert 'ForEach(camera.visibleLenses)' in view and 'ForEach(camera.routes)' not in view, 'Do not mix front/virtual routes into the physical rear lens row'
  for control in ['jpegCrop','flipCamera','cameraMode','captureFormat','openSettings','openRecipes']:
   assert 'accessibilityIdentifier("'+control+'")' in view, 'Missing accessible camera control: '+control
@@ -40,7 +41,7 @@ def main():
  assert '@Published var preview:UIImage?' not in controller and 'CameraPreviewSurface(frames:' in view
  assert 'video.deliversPreviewSizedOutputBuffers = true' in controller and 'video.alwaysDiscardsLateVideoFrames=true' in controller
  renderer=(ROOT/'ios/MobileFilmLab/CameraPreviewSurface.swift').read_text()
- assert 'DispatchSemaphore(value: 2)' in renderer and 'preferredFramesPerSecond = UIScreen.main.maximumFramesPerSecond' in renderer and 'maximumEdge: PreviewSizing.nativeDisplayEdge' in renderer and 'command.waitUntilCompleted' not in renderer
+ assert 'DispatchSemaphore(value: 2)' in renderer and 'preferredFramesPerSecond = PreviewCadence.framesPerSecond' in renderer and 'isLowPowerModeEnabled ? 30 : 60' in renderer and 'maximumFramesPerSecond' not in renderer and 'command.waitUntilCompleted' not in renderer
  assert 'LatestFrameMailbox<CameraPreviewFrame>' in renderer and 'destination.isFlipped = true' in renderer
  drawer=(ROOT/'ios/MobileFilmLab/RecipeDrawer.swift').read_text()
  assert 'requestLookThumbnails(true)' in drawer and 'requestLookThumbnails(false)' in drawer and 'createCGImage' not in drawer

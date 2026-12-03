@@ -19,8 +19,9 @@ Flash, manual exposure, RAW or too much motion fall back to a single frame, whic
 
 ## iPhone 18 Pro Max optimisations (beta 4)
 
-- **120 Hz ProMotion viewfinder.** The app opts in with `CADisableMinimumFrameDurationOnPhone`, and the Metal surface polls at the panel's maximum refresh rate (120 Hz on Pro models, 60 Hz elsewhere). Only newly delivered camera frames are rendered, so this shortens frame-to-glass wait without extra GPU work; it does not force a higher sensor frame rate.
-- **Pixel-for-pixel viewfinder on the 6.9-inch @3x display.** The display drawable bound rises from 1440 to 2048 px so the full-width viewfinder (about 1224 × 1950 px) is no longer upscaled by the compositor. Still-photo dimensions are unchanged.
+- **Battery-first viewfinder (beta 5).** The camera feed is about 30 FPS, so the viewfinder stays at 60 Hz (30 Hz in Low Power Mode) rather than unlocking 120 Hz, letting ProMotion run the panel slower. The drawable stays bounded at 1440 px. An early beta 4 build tried 120 Hz and a 2048 px drawable; both were reverted because they cost power for no visible gain.
+- **Camera paused in the gallery.** Opening the photo library stops the camera session, motion sensors and preview; closing it restarts them. A capture in progress is never interrupted.
+- **Less background work.** Scene analysis runs at 2 Hz (1 Hz in Low Power Mode; 4 Hz only in PRO for the histogram), motion at 10 Hz (5 Hz in Low Power Mode), and the level redraws only for changes of 0.3° or more.
 - **Camera Control.** Light-press the Camera Control to get a system **Exposure** slider bound to the active lens and a **Look** picker listing all 80 built-in looks plus custom recipes. Pressing still takes the photo. No zoom control is added: physical lens choice and the honest JPEG crop remain explicit in the app.
 - **Leaner device build.** Release (arm64 device IPA) uses whole-module optimisation, dead-code stripping and no testability shims; simulator tests keep the Debug configuration.
 
@@ -30,11 +31,11 @@ These are code-level changes checked in CI; refresh rate, Camera Control behavio
 
 Beta 2's preview had an explicit **12 FPS maximum** and converted each displayed camera frame into a `CGImage` / `UIImage` published through the entire SwiftUI camera screen. That is a code-level bottleneck, not a measured benchmark of the owner's phone.
 
-Beta 3 removes that limiter and uses a **Metal-backed native viewfinder** with cached colour coefficients, one pending newest frame and at most two GPU renders in flight. Stale frames are replaced rather than queued. Camera output requests a preview-sized YUV proxy where supported; the native drawable is bounded to a 2048-pixel longest edge (native for the 6.9-inch Pro Max viewfinder). **Only the viewfinder is bounded: the photo preset, requested still dimensions, RAW bytes, processing algorithms and HDR/save transaction remain unchanged.**
+Beta 3 removes that limiter and uses a **Metal-backed native viewfinder** with cached colour coefficients, one pending newest frame and at most two GPU renders in flight. Stale frames are replaced rather than queued. Camera output requests a preview-sized YUV proxy where supported; the native drawable is bounded to a 1440-pixel longest edge. **Only the viewfinder is bounded: the photo preset, requested still dimensions, RAW bytes, processing algorithms and HDR/save transaction remain unchanged.**
 
 Histogram/HDR statistics and recipe thumbnails use coalesced background work. Thumbnails are generated only while the look drawer is open; tile colour rendering no longer runs on main. Slow PRO telemetry is separate from frame delivery. A native Core Image fallback remains for environments without Metal. The surface pauses GPU drawing when detached or inactive.
 
-The display requests the panel's maximum drawing cadence (120 Hz ProMotion on Pro models), **not a guaranteed 120 FPS camera feed**. Sensor exposure, public camera APIs, low light, manual long shutters, still capture and thermal conditions can lower actual input. There is no before/after handset FPS measurement yet. [Performance design, software tests and phone checks](PERFORMANCE.md).
+The display requests a 60 Hz drawing cadence (30 Hz in Low Power Mode), **not a guaranteed 60 FPS camera feed**. Sensor exposure, public camera APIs, low light, manual long shutters, still capture and thermal conditions can lower actual input. There is no before/after handset FPS measurement yet. [Performance design, software tests and phone checks](PERFORMANCE.md).
 
 ## Cleaner camera controls introduced in beta 2
 

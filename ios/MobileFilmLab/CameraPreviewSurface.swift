@@ -30,6 +30,11 @@ struct PreviewColourTransform {
     func apply(_ image: CIImage) -> CIImage { identity ? image : image.applyingFilter("CIColorMatrix", parameters: parameters) }
 }
 
+enum PreviewCadence {
+    /// 60 Hz normally (smooth pacing for a ~30 FPS camera feed), 30 Hz in Low Power Mode.
+    static var framesPerSecond: Int { ProcessInfo.processInfo.isLowPowerModeEnabled ? 30 : 60 }
+}
+
 enum PreviewImageLayout {
     static func fitted(_ image: CIImage, to size: CGSize) -> CIImage? {
         let extent = image.extent
@@ -137,9 +142,9 @@ final class CameraPreviewHost: UIView {
             let view = MTKView(frame: .zero, device: device)
             view.framebufferOnly = false; view.colorPixelFormat = .bgra8Unorm
             (view.layer as? CAMetalLayer)?.colorspace = PhotoProcessor.colourSpace
-            // ProMotion (120 Hz on iPhone 18 Pro Max): polling at the panel's maximum shortens the wait between a new camera frame
-            // and its presentation. Only new frames are rendered. Display cadence only; sensor exposure and frame rate are not forced.
-            view.preferredFramesPerSecond = UIScreen.main.maximumFramesPerSecond
+            // Battery: the camera delivers ~30 FPS, so polling faster than 60 Hz only keeps ProMotion at a higher panel rate.
+            // Low Power Mode drops to 30 Hz. Only new frames are rendered; sensor exposure and frame rate are not forced.
+            view.preferredFramesPerSecond = PreviewCadence.framesPerSecond
             view.autoResizeDrawable = false; view.enableSetNeedsDisplay = false; view.isPaused = true
             view.isAccessibilityElement = false; view.delegate = renderer
             addSubview(view); metalView = view; self.renderer = renderer
@@ -160,17 +165,19 @@ final class CameraPreviewHost: UIView {
             }
         }
         tokens.append(NotificationCenter.default.addObserver(forName: UIApplication.willResignActiveNotification, object: nil, queue: .main) { [weak self] _ in self?.active = false; self?.updateActivity() })
+        tokens.append(NotificationCenter.default.addObserver(forName: Notification.Name.NSProcessInfoPowerStateDidChange, object: nil, queue: .main) { [weak self] _ in
+            self?.metalView?.preferredFramesPerSecond = PreviewCadence.framesPerSecond
+        })
         tokens.append(NotificationCenter.default.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in self?.active = true; self?.updateActivity() })
     }
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
     override func didMoveToWindow() {
         super.didMoveToWindow(); active = UIApplication.shared.applicationState == .active
-        if let screen = window?.screen { metalView?.preferredFramesPerSecond = screen.maximumFramesPerSecond }
         updateActivity()
     }
     override func layoutSubviews() {
         super.layoutSubviews(); metalView?.frame = bounds; fallbackView?.frame = bounds
-        guard let pixels = PreviewSizing.drawable(width: Double(bounds.width), height: Double(bounds.height), screenScale: Double(window?.screen.scale ?? UIScreen.main.scale), maximumEdge: PreviewSizing.nativeDisplayEdge) else { return }
+        guard let pixels = PreviewSizing.drawable(width: Double(bounds.width), height: Double(bounds.height), screenScale: Double(window?.screen.scale ?? UIScreen.main.scale)) else { return }
         let size = CGSize(width: pixels.width, height: pixels.height)
         if let metalView, metalView.drawableSize != size { metalView.drawableSize = size }
         performance.configure(renderer: renderer == nil ? "Core Image native fallback" : "Metal GPU", size: size)
@@ -183,7 +190,7 @@ final class CameraPreviewHost: UIView {
     deinit { tokens.forEach { NotificationCenter.default.removeObserver($0) }; fallbackLink?.invalidate() }
     fileprivate func drawFallback() {
         guard !fallbackBusy, active, window != nil, let context = fallbackContext,
-              let pixels = PreviewSizing.drawable(width: Double(bounds.width), height: Double(bounds.height), screenScale: Double(window?.screen.scale ?? 2), maximumEdge: PreviewSizing.nativeDisplayEdge),
+              let pixels = PreviewSizing.drawable(width: Double(bounds.width), height: Double(bounds.height), screenScale: Double(window?.screen.scale ?? 2)),
               let frame = frames.takeLatest() else { return }
         fallbackBusy = true
         let size = CGSize(width: pixels.width, height: pixels.height)

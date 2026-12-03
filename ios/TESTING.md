@@ -40,12 +40,13 @@ Official service information: [Signulous](https://www.signulous.com/). The assis
 - Hold still for about a second while the status shows "Burst frame n/…". Compare against **Original** on the same static scene: look for less noise in shadows and sky, crisper fine texture, no halos on high-contrast edges and no ghosting on moving people or leaves.
 - Try dim indoor light (more frames, bigger benefit), a moving subject, and flash on (should fall back to one frame, still sharpened). The photo info note says how many frames were merged.
 
-## Beta 4: ProMotion and Camera Control checks
+## Battery and Camera Control checks
 
-- In the Live preview diagnostics, the completed-render count should track the camera input count. Panning should feel smoother than beta 3 on a 120 Hz Pro display; the camera feed itself is usually 30 FPS, so do not expect 120 counted frames.
+- In the Live preview diagnostics, the completed-render count should track the camera input count (usually about 30). The viewfinder should feel as smooth as beta 3. Turn on Low Power Mode and check it still looks acceptable.
+- Open the photo library: the camera indicator (green dot) should turn off; close it and the viewfinder should return within about a second.
 - Light-press the **Camera Control**: an **Exposure** slider and a **Look** picker should appear. Slide exposure in AUTO and confirm the preview brightens/darkens. Pick a look and confirm the on-screen look name changes; picking a look in the app should move the Camera Control selection too. A full press still takes the photo. There is deliberately no zoom control.
 - Switch lens and front/rear camera, then check the Exposure slider still acts on the new camera.
-- Note any battery or heat difference against beta 3 during a few minutes with the viewfinder open.
+- Note any battery or heat difference against beta 3 during a few minutes with the viewfinder open, and with the gallery open.
 
 ## 4. Capability and workflow checks
 

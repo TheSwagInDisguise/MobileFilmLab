@@ -43,6 +43,7 @@ struct CameraView: View {
         .sheet(isPresented: $settings) { SettingsView() }
         .sheet(isPresented: $library) { LibraryView() }
         .onChange(of: pro) { _, requested in camera.setProTelemetry(requested) }
+        .onChange(of: library) { _, open in camera.setViewfinderPaused(open) }
         .onChange(of: controls) { _, value in camera.setControls(value) }
         .onChange(of: camera.selectedID) { _, _ in
             controls = ManualControls(); controls.focus = camera.capabilities.focusModes.first ?? "AF-C"; flash = .off
