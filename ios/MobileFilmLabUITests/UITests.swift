@@ -37,8 +37,11 @@ final class UITests: XCTestCase {
         screenshot("SIMULATOR-full-catalogue")
         XCTAssertTrue(app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "All 80")).firstMatch.exists)
         app.buttons["Import or export recipes"].tap(); app.buttons["Export current recipe"].tap()
-        let nativeShare = app.otherElements["mfl-share-sheet"]
-        XCTAssertTrue(nativeShare.waitForExistence(timeout: 10) || app.buttons["Copy"].exists, "Recipe export must present above the recipe drawer")
+        // iOS 26 draws share-sheet contents out of process, so the app-side identifier and the "Copy" element type are not
+        // always visible to XCTest. Accept any of the sheet's own elements; the assertion still fails if no sheet appears.
+        let shareSheet = app.descendants(matching: .any).matching(NSPredicate(format: "identifier == %@ OR label IN %@",
+            "mfl-share-sheet", ["Copy", "Save to Files", "MobileFilmLab-recipe"])).firstMatch
+        XCTAssertTrue(shareSheet.waitForExistence(timeout: 10), "Recipe export must present above the recipe drawer")
         screenshot("SIMULATOR-native-recipe-export"); app.terminate()
     }
 
