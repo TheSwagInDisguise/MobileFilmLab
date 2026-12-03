@@ -12,6 +12,12 @@ final class CoreTests:XCTestCase {
     func testNaturalIsIdentityAndColourControlsAreBounded() throws {var r=try XCTUnwrap(Catalogue.load().recipes.first);XCTAssertTrue(ColourMatrix.recipe(r).isIdentity);r.puckTone=100;XCTAssertFalse(ColourMatrix.recipe(r).isIdentity);r.puckTone=Double.nan;XCTAssertThrowsError(try r.validate())}
     func testJSONAndQRRoundTripAllRecipes() throws {for r in try Catalogue.load().recipes {XCTAssertEqual(try Interchange.decode(Interchange.encode([r])),[r]);XCTAssertEqual(try Interchange.decodeQR(Interchange.qrPayload(r)),[r])}}
     func testLegacyArrayAndInvalidFormats() throws {let r=try Catalogue.load().recipes[0];let data=try JSONEncoder().encode([r]);XCTAssertEqual(try Interchange.decode(data),[r]);XCTAssertThrowsError(try Interchange.decode(Data("{}".utf8)));XCTAssertThrowsError(try Interchange.decode(Data(repeating:32,count:262145)));XCTAssertThrowsError(try Interchange.decodeQR("FILMRECIPE:1:!!"))}
+    func testNaturalBurstCropUsesFullResolutionSingleFrame() {
+        var p=CapturePreferences();XCTAssertEqual(p.pipeline,.naturalBurst);XCTAssertFalse(p.burstUsesFullResolutionCrop)
+        p.crop=3;XCTAssertTrue(p.burstUsesFullResolutionCrop)
+        p.pipeline = .smartHDR;XCTAssertFalse(p.burstUsesFullResolutionCrop)
+        p.pipeline = .naturalBurst;p.format = .raw;XCTAssertFalse(p.burstUsesFullResolutionCrop)
+    }
     func testRawNormalizesEveryHDRModeToSingleUncroppedCapture() {for f in CaptureFormat.allCases where f.writesRaw {for p in CapturePipeline.allCases {var s=CapturePreferences();s.format=f;s.pipeline=p;s.crop=2;s.responsive=true;s.normalize();XCTAssertEqual(s.pipeline,.original);XCTAssertEqual(s.crop,1);XCTAssertFalse(s.responsive)}}}
     func testAllRecipeNamesAndGroupsValidate() throws {let c=try Catalogue.load();XCTAssertEqual(c.groups.count,14);for r in c.recipes {XCTAssertNoThrow(try r.validate())}}
     func testDecodeJavaDeflaterQRAndEnvelopeFixture() throws {

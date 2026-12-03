@@ -35,6 +35,13 @@ final class ProcessingTests:XCTestCase {
         XCTAssertNotEqual(out.data,data);XCTAssertEqual(out.width,192);XCTAssertEqual(out.height,256)
         XCTAssertTrue(out.note.contains("fallback"));XCTAssertTrue(out.note.contains("clean & sharpen (1-frame"))
     }
+    func testNaturalBurstCropSkipsMergeAndKeepsNativeCropPixels() throws {
+        var p=CapturePreferences();p.crop=3
+        let out=try PhotoProcessor().process(PhotoBurst(frames:[frame(fixture())],pipeline:.naturalBurst),recipe:Catalogue.load().recipes[0],preferences:p)
+        XCTAssertEqual(out.width,64);XCTAssertEqual(out.height,85)
+        XCTAssertTrue(out.note.contains("full-resolution single frame"));XCTAssertFalse(out.note.contains("fallback"))
+        XCTAssertTrue(out.note.contains("clean & sharpen (1-frame"))
+    }
     func testNaturalBurstMergesFramesAndKeepsColourClose() throws {
         let data=fixture();let frames=(0..<6).map {frame(data,id:Int64($0+1))}
         let out=try PhotoProcessor().process(PhotoBurst(frames:frames,shorts:[1,2,3,4,5],pipeline:.naturalBurst),recipe:Catalogue.load().recipes[0],preferences:CapturePreferences())

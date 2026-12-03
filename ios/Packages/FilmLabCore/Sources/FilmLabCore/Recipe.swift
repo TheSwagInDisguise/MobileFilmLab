@@ -54,6 +54,9 @@ public struct CapturePreferences: Codable, Equatable, Sendable {
     public var crop=1.0
     public var red=1.0,green=1.0,blue=1.0
     public init() {}
+    /// Natural burst merges at ~12 MP; a centre crop of that is soft (3× ≈ 1.3 MP). Cropped shots instead take one
+    /// full-resolution frame, crop it, then apply the clean & sharpen pass.
+    public var burstUsesFullResolutionCrop: Bool {pipeline == .naturalBurst && crop>1 && !format.writesRaw}
     public mutating func normalize() {
         grain=min(3,max(0,grain));crop=min(3,max(1,crop))
         red=min(1.2,max(0.8,red));green=min(1.2,max(0.8,green));blue=min(1.2,max(0.8,blue))

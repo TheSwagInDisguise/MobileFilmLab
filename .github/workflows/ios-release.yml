@@ -7,11 +7,11 @@ on:
       tag:
         description: Release tag to create (notes come from .github/release-notes/<tag>.md)
         required: true
-        default: v0.1.0-ios.beta.5
+        default: v0.1.0-ios.beta.6
       title:
         description: Release title
         required: true
-        default: MobileFilmLab iOS 0.1.0 beta 5 — Natural burst
+        default: MobileFilmLab iOS 0.1.0 beta 6 — crash fix and sharper crops
 permissions:
   contents: read
 concurrency:

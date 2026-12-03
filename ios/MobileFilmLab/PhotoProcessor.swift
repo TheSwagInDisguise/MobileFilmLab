@@ -76,7 +76,9 @@ final class PhotoProcessor {
         guard let jpeg=first.jpeg,let original=Self.upright(jpeg) else {throw FilmError.invalid("JPEG decoder failed; DNG capture, if any, has not been discarded")}
         var image=original,note=burst.note,hdr=false,merged=1
         let natural=burst.pipeline == .naturalBurst
-        if burst.pipeline != .original {
+        let fullResolutionCrop=natural && p.burstUsesFullResolutionCrop
+        if fullResolutionCrop {note+="; full-resolution single frame for JPEG crop (no burst merge)"}
+        else if burst.pipeline != .original {
             if let fallback=burst.fallback {note+="; HDR safety fallback: \(fallback)"}
             else {
                 do {let result=try JPEGHDRProcessor(context:context).merge(burst);image=result.image;note+="; \(result.note)";hdr=true;merged=result.frames}

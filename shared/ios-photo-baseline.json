@@ -1,13 +1,13 @@
 {
-  "reason": "Deliberate beta 5 photo change: Natural burst (Indigo-style aligned multi-frame merge plus noise-aware clean & sharpen). Original JPEG bytes are still preserved when Original is chosen with no processing. Future deliberate photo changes must update this baseline explicitly.",
-  "source": "beta-5 natural burst (see git history)",
+  "reason": "Deliberate beta 6 photo change: Natural burst crops use one full-resolution frame (beta 5 added the Indigo-style merge and clean & sharpen). Original JPEG bytes are still preserved when Original is chosen with no processing. Future deliberate photo changes must update this baseline explicitly.",
+  "source": "beta-6 full-resolution burst crop (see git history)",
   "sha256": {
-    "ios/MobileFilmLab/PhotoProcessor.swift": "7a5ef35dc6193ac3b123e783edfe7af2d983e76e9af50253c0e0dd2935cd0925",
+    "ios/MobileFilmLab/PhotoProcessor.swift": "5f6a79a7af3966e5f3a0fae7d9170d9f1316598b2c5a67152852b6f6b232e3c8",
     "ios/MobileFilmLab/JPEGHDRProcessor.swift": "b7fd05ed4dd1c9f3b4a68ce6f0b232534e37ad9cc3d6dc5d680c55c6fa982e5c",
     "ios/MobileFilmLab/FilmLabStore.swift": "77c3023273ae122d3d0a55ea25f4e6ec96b4eb5f40df1baaef581f82d3980c6a",
-    "ios/Packages/FilmLabCore/Sources/FilmLabCore/Recipe.swift": "abe2252b343d65e3fe582e46b208e465894084ab89dee4030366b35ac7b0c040",
+    "ios/Packages/FilmLabCore/Sources/FilmLabCore/Recipe.swift": "32d4d812359ec2f63635fff243c3c3042b6cb967dad03de0a268c0f2a4d39f2d",
     "ios/Packages/FilmLabCore/Sources/FilmLabCore/ColourMatrix.swift": "742066d08556f0feafbb221624d4a12b50663f61482830c6cffb7818b92173ec",
     "ios/Packages/FilmLabCore/Sources/FilmLabCore/HDRMath.swift": "831b19d8b18173fe17180bf4d766bbbcf983deca17b79651ad5ad3a915d32224"
   },
-  "capture_transaction_sha256": "6e58ba3a05d6e68de5a9a8ec3851b2d56ce76df987c75b984a4faefc23430f72"
+  "capture_transaction_sha256": "e624620d6b9635b71c77a2c724b87f0eea0babc994d58a62eaaf02da8da7b705"
 }

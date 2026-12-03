@@ -1,6 +1,6 @@
-# Install and test MobileFilmLab iOS — beta 5 · Natural burst processing
+# Install and test MobileFilmLab iOS — beta 6 · crash fix and sharper crops
 
-**Target:** iPhone 18 Pro Max, public iOS 27. **App:** MobileFilmLab, `com.mobilefilmlab.camera`, 0.1.0 (6). This is an experimental iOS release, not an App Store release or a certified camera-quality upgrade.
+**Target:** iPhone 18 Pro Max, public iOS 27. **App:** MobileFilmLab, `com.mobilefilmlab.camera`, 0.1.0 (7). This is an experimental iOS release, not an App Store release or a certified camera-quality upgrade.
 
 ## 1. Before installing
 
@@ -33,6 +33,11 @@ Official service information: [Signulous](https://www.signulous.com/). The assis
 - Settings → Advanced → Camera routing → All camera routes & diagnostics → **Live preview** shows the backend, approximate one-second input/completed-render counts, proxy/drawable sizes, one pending slot and replaced-frame/error counters. These are diagnostic counters, not a laboratory FPS/latency benchmark. Do not interpret replaced stale frames as lost still photographs.
 - Record the lens, look, JPEG/RAW format, light level, manual shutter (if any), pipeline and the displayed counters if it still stutters. Do not send private photos unless you choose to. No diagnostics are uploaded by the app.
 - Separately check a saved JPEG/DNG and its dimensions. Preview sizing must not reduce the still output. Very low light, a deliberately long manual shutter and active still/HDR capture can legitimately reduce or interrupt the sensor feed. This release does not claim to eliminate those platform limits or promise 60 FPS.
+
+## Beta 6 checks
+
+- Change looks repeatedly in the look library (including the Fuji Sim group) and from the Camera Control Look picker. The app must not crash.
+- With Natural burst, take the same scene at 1×, 2× and 3× crop. Crops now use one full-resolution frame, so a 3× crop should be about 5 MP and clearly sharper than in beta 5 (about 1.3 MP). The 1× shot still uses the multi-frame burst.
 
 ## Beta 5: Natural burst checks
 

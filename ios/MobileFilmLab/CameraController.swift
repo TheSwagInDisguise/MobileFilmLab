@@ -270,7 +270,12 @@ final class CameraController:NSObject,ObservableObject,AVCaptureVideoDataOutputS
                 // Never reconfigure the session mid-capture; the next lens change installs the new list.
                 guard self.transaction==nil,self.pending.isEmpty else {return}
                 self.session.beginConfiguration();self.installCaptureControls(device);self.session.commitConfiguration()
-            } else if let picker=self.lookPicker,picker.selectedIndex != self.lookControlIndex {picker.selectedIndex=self.lookControlIndex}
+            } else if let picker=self.lookPicker {
+                // AVCaptureControl state may only be changed on its action queue (main); changing it from the
+                // session queue raises an exception, which crashed the app when a look was chosen in the UI.
+                let index=self.lookControlIndex,count=self.lookControlTitles.count
+                DispatchQueue.main.async {if index<count,picker.selectedIndex != index {picker.selectedIndex=index}}
+            }
         }
     }
     private func resetPreview() {
@@ -395,7 +400,8 @@ final class CameraController:NSObject,ObservableObject,AVCaptureVideoDataOutputS
             let supported=d.activeFormat.supportedMaxPhotoDimensions
             let largest=supported.max(by:{Int64($0.width)*Int64($0.height)<Int64($1.width)*Int64($1.height)})
             let small=supported.filter {Int64($0.width)*Int64($0.height)<=13000000}.max(by:{Int64($0.width)*Int64($0.height)<Int64($1.width)*Int64($1.height)}) ?? supported.first
-            if let dimensions=(t.preferences.maximum && t.preferences.pipeline == .original) ? largest : small {settings.maxPhotoDimensions=dimensions}
+            // A natural-burst JPEG crop uses one full-resolution frame so a 3× crop keeps ~5 MP of real pixels, not ~1.3 MP.
+            if let dimensions=(t.preferences.maximum && t.preferences.pipeline == .original) || t.preferences.burstUsesFullResolutionCrop ? largest : small {settings.maxPhotoDimensions=dimensions}
         }
         let flashMode:AVCaptureDevice.FlashMode=t.flash == .on ? .on : t.flash == .auto ? .auto : .off
         if helper==nil,output.supportedFlashModes.contains(flashMode) {settings.flashMode=flashMode}
@@ -425,7 +431,7 @@ final class CameraController:NSObject,ObservableObject,AVCaptureVideoDataOutputS
             if planned.long {t.longs.append(t.frames.count)} else {t.shorts.append(t.frames.count)}
         }
         t.frames.append(frame);t.compressed+=(frame.jpeg?.count ?? 0)+(frame.raw?.count ?? 0)
-        guard t.preferences.pipeline != .original,!t.preferences.format.writesRaw else {finish();return}
+        guard t.preferences.pipeline != .original,!t.preferences.format.writesRaw,!t.preferences.burstUsesFullResolutionCrop else {finish();return}
         guard let d=input?.device,d.isExposureModeSupported(.custom),!t.controls.isManual,t.flash == .off else {t.fallback="HDR requires automatic exposure and flash/torch off";finish();return}
         if t.frames.count==1 {
             guard let iso=frame.iso,let seconds=frame.seconds else {t.fallback="Exposure metadata unavailable";finish();return}
