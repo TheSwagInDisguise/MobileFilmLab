@@ -15,6 +15,25 @@ lid. It's tuned for a **Bambu Lab P1S + AMS with 3 PLA colours and 1 PETG**.
 | Largest print | 157 × 150 × 33 mm, well inside the P1S's 256 mm bed |
 | Screen clearance when closed | ~4 mm above the rear keycaps |
 
+## Step 1: print the fit-test kit first
+The fit kit uses **about 75 g** of any single PLA, instead of the ~650 g full build.
+Every piece is sliced straight out of the real base and lid geometry, with the same
+pockets, clearances and cut-outs. If these fit, the full print fits.
+
+![fit kit](renders/fit_kit.png)
+
+| Plate | Piece | What it checks | Passes if | If it fails, change |
+|---|---|---|---|---|
+| FIT_A | **Keyboard ring, left** + **FIT_B ring, right** | K3 width/depth and the left-edge USB-C/switch window | Tape the halves together (a PLA bowtie fits the front pocket). The K3 drops in with a slight gap all round, and the port and switches sit in the full-height window | `kb_w`, `kb_d`, `kb_clear`, `kb_port_from_rear`, `kb_port_len` |
+| FIT_A | **Height gauge** (U-bridge) | Keycap height under the closed lid; also checks K3 depth | It slides along the whole keyboard without touching any key | `kb_h_rear` |
+| FIT_A | **S Pen clip** | Pen channel snap | Pen clicks in, holds when shaken, comes out with the finger scoop | `pen_d` |
+| FIT_C | **Phone pocket frame** | Fold 5 unfolded width/height/thickness, lip overlap, side cut-outs | Fold drops in face-down from the back, sits flat on the lip without squeezing, lip doesn't cover the screen, and the USB-C port and buttons fall in the side openings | `ph_w`, `ph_h`, `ph_t`, `ph_clear`, `ph_lip` |
+| FIT_D *(optional, ~28 g)* | **Hinge pair** | M4 bolt fit, PETG washer gap, friction, opening range | Bolt passes through, lid knuckle turns smoothly, and the nyloc can be tightened to hold an angle | `bolt_d`, `k_gap` |
+
+Print the fit kit in **any one PLA** (AMS slot 1), 0.20 mm, 3 walls, 15% infill. Use the same
+filament brand you'll use for the real parts, since shrinkage differs slightly. If you change a
+parameter, re-export (see *Changing the design*) and reprint only the piece that failed.
+
 ## Look
 - **Angular shell.** 8 mm chamfered corners and 1.5 mm edge bevels. When closed, the lid and
   base form a V-groove seam.
@@ -55,6 +74,7 @@ assigned to its AMS slot.
 | FD5_lid_left / FD5_lid_right | 1, 2, 3 | back on the bed; colour in the first and last 3 layers |
 | FD5_nameplate | 3, 2 | charcoal plate with raised orange lettering |
 | FD5_petg_kit | 4 | top bar, 4 corner bumpers (2 base, 2 lid, mirrored pairs), 8 bowtie keys, 4 friction washers |
+| FIT_A … FIT_D | 1 | fit-test kit, see Step 1 |
 
 Open a 3MF in Bambu Studio (File → Import) and check that each part shows the right
 filament. If your slicer ignores the assignments, import the matching files from `stl/`
@@ -91,7 +111,7 @@ and the lettering uses the free **DejaVu Sans Mono Bold** font. After editing:
 ```sh
 for p in lid_left lid_right; do for c in body accent detail; do
   openscad -D "part=\"$p\"" -D "col=\"$c\"" -o stl/${p}_$c.stl fold_deck.scad; done; done
-for p in base_left base_right petg_kit; do openscad -D "part=\"$p\"" -o stl/$p.stl fold_deck.scad; done
+for p in base_left base_right petg_kit fit_kb_left fit_kb_right fit_phone fit_pen fit_height fit_hinge_base fit_hinge_lid; do openscad -D "part=\"$p\"" -o stl/$p.stl fold_deck.scad; done
 for c in detail accent; do openscad -D 'part="nameplate"' -D "col=\"$c\"" -o stl/nameplate_$c.stl fold_deck.scad; done
 python3 make_3mf.py
 ```
@@ -103,4 +123,4 @@ The phone and keyboard numbers come from published specs. Check these with calip
 - **Z Fold 5 unfolded:** 154.9 × 129.9 × 6.1 mm (`ph_*`). Add clearance if you use a skin.
 - **S Pen Fold Edition:** `pen_d` / `pen_len` are estimates.
 - **Rear camera:** it should land inside a back window.
-- **Test fit first:** print a thin slice of one corner before the full ~650 g build.
+- **Then print the fit-test kit (Step 1)** before the full ~650 g build.

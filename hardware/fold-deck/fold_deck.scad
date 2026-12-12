@@ -13,6 +13,7 @@
 // Export one colour of one part:
 //   openscad -D 'part="lid_left"' -D 'col="accent"' -o lid_left_accent.stl fold_deck.scad
 // part: assembly | base_left | base_right | lid_left | lid_right | nameplate | petg_kit
+//       fit_kb_left | fit_kb_right | fit_phone | fit_pen | fit_height | fit_hinge_base | fit_hinge_lid
 // col : all | body | accent | detail   (ignored for single-material parts)
 // Needs the "DejaVu Sans Mono" font (free) for the lettering.
 
@@ -99,7 +100,6 @@ module base() {
     translate([wall+20, -1, front_cut_h]) cube([W-2*wall-40, front_wall+2, H]);
     translate([wall+20, front_wall-eps, front_cut_h]) rotate([45,0,0]) cube([W-2*wall-40, 3, 3]); // soft palm edge
     translate([-1, pk_y1 - kb_port_from_rear - kb_port_len, floor_t + 2]) cube([wall + 2, kb_port_len, H]);
-    rrect(hx[0] + 2*k_len, pk_y1 + 1.5, hx[1] - 2*k_len, D - wall, H + 1, 2);
     translate([0,0,floor_t]) rrect(hx[0] + 2*k_len, pk_y1 + 1.5, hx[1] - 2*k_len, D - wall, H, 2);
     for (c = hx) translate([0, D, H]) xcyl(k_r + 0.6, lid_k(c)[0] - k_gap, lid_k(c)[1] + k_gap);
     for (c = hx) {
@@ -270,6 +270,45 @@ module petg_kit() {
   for (i = [0:3]) translate([18 + i*16, 145, 0]) washer();
 }
 
+
+/* ================= FIT-TEST KIT (print these first, ~60 g total) =================
+   Every piece is cut from the real base/lid geometry, so if these fit, the full print fits. */
+ring_h = 6;
+module fit_kb_ring() {          // walls of the keyboard tray, floor removed, plus full-height port window
+  translate([0,0,-floor_t - 0.2]) difference() {
+    intersection() {
+      base();
+      union() {
+        translate([-10, -10, floor_t + 0.2]) cube([W + 20, D + 20, ring_h]);
+        translate([-10, pk_y1 - kb_port_from_rear - kb_port_len - 12, floor_t + 0.2]) cube([wall + 13, kb_port_len + 24, H - floor_t]);
+      }
+    }
+    translate([seam, front_wall/2, floor_t + 0.2 + ring_h - 1.5]) bowtie_pocket(1.5);
+  }
+}
+module fit_phone() {            // the phone pocket ring with its lip, open at the back
+  intersection() {
+    lid_geom();
+    linear_extrude(lip_t + pk_t) difference() {
+      translate([px0 - 3, py0 - 3]) square([pk_w + 6, pk_h + 6]);
+      translate([px0 + ph_lip + 1, py0 + ph_lip + 1]) square([pk_w - 2*ph_lip - 2, pk_h - 2*ph_lip - 2]);
+    }
+  }
+}
+module fit_pen() lid_print() intersection() { lid_geom(); translate([pen_x - 8, -1, -1]) cube([16, 42, LT + 2]); }
+module fit_height() {           // go/no-go gauge: slide it along the K3; it must clear every key
+  in_w = kb_d + 2*kb_clear; in_h = H - floor_t;
+  difference() {
+    linear_extrude(10) difference() {
+      translate([-6, 0]) square([in_w + 12, in_h + 4]);
+      square([in_w, in_h]);
+    }
+    translate([in_w/2, in_h + 2, 10 - 0.6]) linear_extrude(1) text("FD-5 K3 GAUGE", size=2.6, font=FONT, halign="center", valign="center");
+  }
+}
+module fit_hinge_base() translate([0, 0, -(H - 17)]) intersection() { base(); translate([hx[0] - 26, D - 14, H - 17]) cube([52, 30, 40]); }
+module fit_hinge_lid() lid_print() intersection() { lid_geom(); translate([hx[0] - 26, D - 14, -20]) cube([52, 30, 60]); }
+
 /* ================= placement ================= */
 module lid_closed() translate([0, 0, H]) children();
 module lid_open(a) translate([0, D, H]) rotate([-a, 0, 0]) translate([0, -D, -H]) children();
@@ -312,4 +351,11 @@ if (part == "lid_left")   lid_print() half(true) lid_colour(col);
 if (part == "lid_right")  translate([-seam, 0, 0]) lid_print() half(false) lid_colour(col);
 if (part == "nameplate")  nameplate(col);
 if (part == "petg_kit")   petg_kit();
+if (part == "fit_kb_left")    half(true) fit_kb_ring();
+if (part == "fit_kb_right")   translate([-seam, 0, 0]) half(false) fit_kb_ring();
+if (part == "fit_phone")      translate([-px0 + 3, -py0 + 3, 0]) fit_phone();
+if (part == "fit_pen")        translate([-pen_x + 8, 1, 0]) fit_pen();
+if (part == "fit_height")     fit_height();
+if (part == "fit_hinge_base") translate([-hx[0] + 26, -D + 14, 0]) fit_hinge_base();
+if (part == "fit_hinge_lid")  translate([-hx[0] + 26, -D + 14, 0]) fit_hinge_lid();
 if (part == "lid_full")   lid_colour(col);   // whole lid, local frame (for renders)
