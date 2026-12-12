@@ -1,83 +1,106 @@
-# FOLD//DECK: Keychron K3 v2 + Galaxy Z Fold 5 cyberdeck
+# FOLD//DECK FD-5: retro-futurist K3 v2 + Z Fold 5 cyberdeck
 
-A 3D-printed clamshell. The **Keychron K3 (Version 2)** sits in the base tray.
-An **unfolded Z Fold 5 in landscape** (hinge crease running left to right) sits in a
-friction-hinged lid, so it opens and closes like a small laptop.
+A 3D-printed clamshell in an 80s "personal terminal" style. The **Keychron K3 (Version 2)**
+sits in the base tray. An **unfolded Galaxy Z Fold 5 in landscape** sits in a friction-hinged
+lid. It's tuned for a **Bambu Lab P1S + AMS with 3 PLA colours and 1 PETG**.
 
-![open](renders/hero.png)
-![closed](renders/closed.png)
+![open](renders/open_front.png)
+![back](renders/open_back.png)
+![closed](renders/closed_lid.png)
 
 | | |
 |---|---|
-| Footprint | 314 × 141.5 mm (+6.5 mm knuckles at the rear) |
+| Footprint | 314 × 143 mm (+6.5 mm hinge knuckles at the rear) |
 | Closed height | 37.5 mm |
-| Largest printed part | 157 × 148 × 33 mm, fits any 180 mm+ bed |
+| Largest print | 157 × 150 × 33 mm, well inside the P1S's 256 mm bed |
 | Screen clearance when closed | ~4 mm above the rear keycaps |
 
-Everything comes from `fold_deck.scad`, and every dimension in it is a parameter.
+## Look
+- **Angular shell.** 8 mm chamfered corners and 1.5 mm edge bevels. When closed, the lid and
+  base form a V-groove seam.
+- **Base.** Louvred side vents, a two-tone **FOLD//DECK** nameplate across the front that also
+  bridges the glue seam, and a spec plate engraved on the underside.
+- **Lid back.** Tapering 60° racing stripes in orange and charcoal, a **FOLD//DECK / TERMINAL
+  FD-5** logo that reads from behind when the lid is open, and an orange frame around the
+  camera windows.
+- **Lid face.** A charcoal bezel around the screen, three orange "status LED" bars and an
+  orange guide line beside the S Pen.
+- **Ribbed PETG corner bumpers.** They stack into one guard when the lid is closed.
+- **Speaker-style slotted vents** low in both wings.
 
-## Features
-- **Keyboard tray.** 0.75 mm clearance around the K3. The front wall drops to 12 mm across
-  the middle so your palms clear it. There's a window in the left wall for the USB-C port and
-  the two slide switches, and a thumb scoop at the front for lifting the lid.
-- **Phone lid.** The Fold slides in from the top edge and is held by a 2.5 mm lip with a
-  45° chamfer around the screen. An orange top bar closes the opening with 2× M3 screws.
-  The back is open in two windows, so the rear camera and cover screen are clear and heat can
-  escape. Side cut-outs leave the USB-C port, power key, volume buttons and speakers usable.
-- **S Pen.** A snap-in channel on the lid face, left of the screen, with a finger scoop.
-- **Hinge.** Two 3-knuckle friction hinges on M4 bolts and nyloc nuts. Tighten them until
-  the lid holds its angle. Opening is limited to about 120–135° by the knuckle gussets.
-- **Latch.** 4 × 6×3 mm magnets in the front corners.
-- **Spine trough.** A channel behind the keyboard for a short USB-C cable, which the lid
-  covers when closed.
-- **Rubber feet.** Recesses for 4 × 10 mm stick-on bumpers.
+## AMS setup
+| Slot | Filament | Role | Suggested colour |
+|---|---|---|---|
+| 1 | PLA | BODY | ivory / beige ("computer beige") |
+| 2 | PLA | ACCENT | orange |
+| 3 | PLA | DETAIL | charcoal / black |
+| 4 | PETG | functional parts | black or grey |
 
-## Parts to print
-`stl/` contains ready exports with the defaults. Regenerate them after changing parameters:
-```sh
-for p in base_left base_right lid_left lid_right top_bar bowtie; do
-  openscad -D "part=\"$p\"" -o stl/$p.stl fold_deck.scad
-done
-```
-| File | Qty | Orientation |
+Other palettes that work: grey + amber + black (terminal), white + cyan + navy (90s lab
+gear), olive + orange + black (field kit).
+
+**Colour only lives in the first or last 0.6 mm of a print** (3 layers at 0.2 mm). The lid
+prints back-down, so the stripes and logo go down first, and the bezel and LEDs go on in the
+final layers. Everything in between is single-colour, which keeps purge waste low.
+PETG parts print on their own plate and are never mixed with PLA in one part, because the two
+don't bond.
+
+## Files
+`print/` has ready **Bambu Studio 3MFs**: one object per print, with every colour already
+assigned to its AMS slot.
+
+| File | Filaments | Notes |
 |---|---|---|
-| base_left / base_right | 1 each | floor on the bed |
-| lid_left / lid_right | 1 each | back (window side) on the bed |
-| top_bar | 1 | as exported |
-| bowtie | 8 (one plate) | flat |
+| FD5_base_left / FD5_base_right | 1 | floor on the bed |
+| FD5_lid_left / FD5_lid_right | 1, 2, 3 | back on the bed; colour in the first and last 3 layers |
+| FD5_nameplate | 3, 2 | charcoal plate with raised orange lettering |
+| FD5_petg_kit | 4 | top bar, 4 corner bumpers (2 base, 2 lid, mirrored pairs), 8 bowtie keys, 4 friction washers |
 
-**Suggested settings:** PETG, or PLA+ if it won't sit in a hot car. 0.2 mm layers,
-4 perimeters, 20% gyroid infill. No supports are needed apart from the hinge bolt bores,
-which bridge fine at 4.4 mm.
+Open a 3MF in Bambu Studio (File → Import) and check that each part shows the right
+filament. If your slicer ignores the assignments, import the matching files from `stl/`
+together, answer **Yes** to *"Load as a single object with multiple parts?"*, then set each
+part's filament in the object list.
 
-## Bill of materials
-- 2 × M4×45 socket-head bolts + 2 × M4 nyloc nuts + 4 × M4 washers
-  (a felt or rubber washer between knuckles adds friction)
-- 2 × M3×8 countersunk screws + 2 × M3×4 heat-set inserts (top bar)
-- 4 × 6×3 mm neodymium disc magnets. **Check the polarity before gluing.**
+**Suggested settings:** Bambu PLA Basic / PETG HF profiles, 0.20 mm Standard, 4 walls, 20%
+gyroid, textured PEI plate, no supports. Turn on *Flush into object's infill* to cut purge
+waste. Turn on *Prime tower* for the lid and nameplate prints.
+
+## Hardware
+- 2 × M4×45 socket-head bolts, 2 × M4 nyloc nuts, 4 × M4 washers (hinges)
+- 2 × M3×8 countersunk screws + 2 × M3×4 heat-set inserts (phone top bar)
+- 4 × 6×3 mm neodymium magnets. **Check the polarity before gluing.**
 - 4 × 10 mm rubber bumper feet
-- CA glue or 5-minute epoxy for the seam
-- Optional: a short 90° USB-C cable for wired keyboard use
+- CA glue or 5-minute epoxy (seams, nameplate, bumpers)
 
 ## Assembly
-1. Dry-fit the two base halves. Glue the seam faces, then press bowties into the underside,
-   front-wall and spine pockets. Do the same for the lid halves, with bowties in the back
-   of the centre rib. Clamp both and let them cure.
-2. Press the heat-set inserts into the two holes beside the lid's phone opening.
+1. Glue each pair of halves, base and lid, along the seam. Press PETG bowties into the
+   pockets: under the base, on top of the front wall, and on the back of the lid rib.
+   Glue the nameplate into its front recess so it bridges the base seam.
+2. Melt the heat-set inserts into the two holes beside the lid's phone opening.
 3. Glue the magnets into the base corner posts and the lid corners, in opposite polarity.
-4. Line up the knuckles and push the M4 bolts through, adding friction washers if you like.
-   Tighten the nylocs until the lid holds the Fold at any angle.
-5. Slide the Fold in from the top, screen facing the keys, then screw on the top bar.
-   Drop the K3 into the tray.
+4. Glue the PETG bumpers into the corner recesses. The tall pair goes on the base, the
+   short pair on the lid.
+5. Assemble each hinge: base knuckle, PETG washer, lid knuckle, PETG washer, base knuckle.
+   Push the M4 bolt through and tighten the nyloc until the lid holds the Fold at any angle.
+6. Slide the Fold in from the top, screen facing the keys, then screw on the PETG top bar.
+   Drop in the K3.
+
+## Changing the design
+Everything comes from `fold_deck.scad`. Colours, dimensions and artwork are parameters,
+and the lettering uses the free **DejaVu Sans Mono Bold** font. After editing:
+```sh
+for p in lid_left lid_right; do for c in body accent detail; do
+  openscad -D "part=\"$p\"" -D "col=\"$c\"" -o stl/${p}_$c.stl fold_deck.scad; done; done
+for p in base_left base_right petg_kit; do openscad -D "part=\"$p\"" -o stl/$p.stl fold_deck.scad; done
+for c in detail accent; do openscad -D 'part="nameplate"' -D "col=\"$c\"" -o stl/nameplate_$c.stl fold_deck.scad; done
+python3 make_3mf.py
+```
 
 ## Measure before you print
-The phone and keyboard numbers come from published specs. Check these on your hardware:
-- **K3 v2:** 306 × 116 mm, 22 mm rear / 17 mm front height (`kb_*`). Check that your
-  USB-C port and switches line up with `kb_port_from_rear` / `kb_port_len` on the left edge.
-- **Z Fold 5 unfolded:** 154.9 × 129.9 × 6.1 mm (`ph_*`). If you use a skin or film,
-  raise `ph_clear` and the pocket depth.
-- **S Pen Fold Edition:** `pen_d` / `pen_len` are estimates. Measure your pen.
-- **Rear camera:** it should sit inside a back window (5 mm ledge). If it doesn't, flip the
-  phone or enlarge the windows.
-- **Test fit first:** print a thin slice of one lid half and one base corner
-  (e.g. `intersection()` with a slab) before committing ~600 g of filament.
+The phone and keyboard numbers come from published specs. Check these with calipers:
+- **K3 v2:** 306 × 116 mm, 22 / 17 mm tall at the rear / front keycaps (`kb_*`). Check
+  where the USB-C port and switches sit on the left edge (`kb_port_*`).
+- **Z Fold 5 unfolded:** 154.9 × 129.9 × 6.1 mm (`ph_*`). Add clearance if you use a skin.
+- **S Pen Fold Edition:** `pen_d` / `pen_len` are estimates.
+- **Rear camera:** it should land inside a back window.
+- **Test fit first:** print a thin slice of one corner before the full ~650 g build.
