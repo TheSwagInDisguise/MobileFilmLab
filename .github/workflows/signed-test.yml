@@ -72,7 +72,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: hdr-test-candidate-${{ github.run_id }}
-          retention-days: 14
+          retention-days: 1
           path: |
             MobileFilmLab-v0.2.0-beta.5-HDR-test-signed.apk
             checksums.txt
@@ -82,7 +82,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: hdr-test-qa-${{ github.run_id }}
-          retention-days: 7
+          retention-days: 1
           path: |
             app/build/test-results/
             app/build/reports/tests/

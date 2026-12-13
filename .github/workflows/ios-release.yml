@@ -87,7 +87,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: ios-release-qa-${{ github.run_id }}
-          retention-days: 7
+          retention-days: 1
           path: |
             ios/artifacts/*.log
             ios/artifacts/*.xml

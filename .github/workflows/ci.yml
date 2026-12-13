@@ -41,7 +41,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: qa-reports
-          retention-days: 7
+          retention-days: 1
           path: |
             app/build/outputs/documentation-screenshots/
             app/build/reports/tests/
