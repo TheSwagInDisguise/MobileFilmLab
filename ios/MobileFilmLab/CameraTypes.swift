@@ -55,4 +55,6 @@ struct PhotoBurst {
 }
 struct SavedCapture:Codable,Identifiable {
     var id:String;var date:Date;var title:String;var jpeg:String?;var raw:String?;var note:String;var width:Int;var height:Int
+    /// Which roll and frame this was, for film photographs. Absent in older libraries.
+    var film:String?
 }

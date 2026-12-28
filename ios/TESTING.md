@@ -34,6 +34,16 @@ Official service information: [Signulous](https://www.signulous.com/). The assis
 - Record the lens, look, JPEG/RAW format, light level, manual shutter (if any), pipeline and the displayed counters if it still stutters. Do not send private photos unless you choose to. No diagnostics are uploaded by the app.
 - Separately check a saved JPEG/DNG and its dimensions. Preview sizing must not reduce the still output. Very low light, a deliberately long manual shutter and active still/HDR capture can legitimately reduce or interrupt the sensor feed. This release does not claim to eliminate those platform limits or promise 60 FPS.
 
+## Film camera checks (unreleased)
+
+- After updating, the app should open with a film plate, a frame counter and a temperature gauge. Every photo should use one frame; at zero the shutter should open **Load film**.
+- On the Main lens the badge should read **RAW · 3:2**. Take a photo and check its note says **film exposed from linear sensor data**. If it says **camera JPEG**, RAW development did not work: please report it.
+- Compare the saved photo with the viewfinder for brightness, colour and orientation, in portrait and landscape. Only halation and grain should be new.
+- Load **Vacancy 800T**. Daylight should turn blue, household lamps should look close to neutral, and bright lights at night should have a red glow.
+- Switch lenses, open and close the gallery, and leave and reopen the app. The colour must not drift back to automatic white balance.
+- Load the same stock at box speed and Push +2. The pushed roll should have more contrast and grain and darker shadows.
+- Switch to digital looks and back: the roll should still be on the same frame.
+
 ## Beta 6 checks
 
 - Change looks repeatedly in the look library (including the Fuji Sim group) and from the Camera Control Look picker. The app must not crash.

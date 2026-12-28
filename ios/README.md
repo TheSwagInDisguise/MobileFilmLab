@@ -6,9 +6,26 @@ Native SwiftUI + AVFoundation + Core Image, alongside the existing native Androi
 
 **Distribution:** publish the verified, unencrypted, unsigned device IPA in GitHub Releases, then let the owner re-sign/install it with Signulous. Signulous signs compiled IPAs; it does not build this source. No Apple ID, service password, developer certificate or provisioning profile belongs in this repository. No App Store / TestFlight publication is attempted. Signing-service acceptance and installation must be checked by the owner.
 
+## Film camera (unreleased)
+
+The app now opens as a film camera. You load a roll, shoot its 12, 24 or 36 frames, and load another when it runs out. The 80 digital looks are still there: **film plate → Switch to digital looks**, or Settings → Film camera.
+
+A digital look recolours a finished JPEG. Film mode instead follows the light through the material:
+
+1. **Light.** Where the selected lens offers Bayer RAW, the photo is developed from linear sensor data with no camera tone curve, sharpening or added noise reduction, with its brightness matched to the camera's metering. Otherwise (front camera, automatic routes, JPEG crops) the camera JPEG is used and its compressed highlights are estimated. The viewfinder badge says **RAW** or **JPEG**.
+2. **Colour of the light.** Film has no auto white balance. The camera is locked to the temperature the stock is balanced for, so tungsten film turns daylight blue and daylight film turns lamps orange. PRO → WB acts like a filter on the lens.
+3. **Halation.** Bright light bounces off the film base and mostly re-exposes the red layer.
+4. **Emulsion.** Three overlapping colour layers, each with its own characteristic curve (toe, straight line, shoulder) from log exposure to density, plus inhibition between layers.
+5. **Grain.** Random clumps added to density, not brightness. Amount follows Selwyn's law and grain size follows a 36 mm frame, so a crop shows bigger grain, like an enlargement.
+6. **Print.** Negatives are printed so a metered grey card stays grey; slides are viewed directly.
+
+**Push / pull** is chosen when loading and applies to the whole roll. Stock and development cannot change mid-roll. Frames are 3:2.
+
+Limits: the six stocks are original designs, **not measured profiles of commercial films**. The viewfinder shows colour and contrast but not halation or grain. ISO stays automatic because the phone's sensor, not the film, sets the exposure. RAW development and white-balance locking still need checking on a handset. The model is in `FilmPhysics.swift`, the renderer in `FilmRenderer.swift`.
+
 ## Natural burst: clean & sharp (beta 5)
 
-**Natural burst · clean & sharp** is now the default JPEG mode. It follows the same idea as Adobe's Project Indigo camera, using conventional algorithms only:
+**Natural burst · clean & sharp** is the default JPEG mode for digital looks. It follows the same idea as Adobe's Project Indigo camera, using conventional algorithms only:
 
 1. **Underexposed burst.** After the safety Original, 5 to 8 identical frames are taken about ½–1 stop under, so highlights are protected. Dim light gets more frames; detected hand motion keeps shutters at 1/40 s or faster.
 2. **Align and merge.** The existing tile-aligned, motion-rejecting merge averages the frames in linear light, which cuts noise roughly by the square root of the frame count. Moving subjects fall back to the reference frame instead of ghosting.

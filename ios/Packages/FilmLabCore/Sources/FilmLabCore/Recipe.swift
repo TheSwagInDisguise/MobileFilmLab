@@ -53,7 +53,15 @@ public struct CapturePreferences: Codable, Equatable, Sendable {
     public var level=true
     public var crop=1.0
     public var red=1.0,green=1.0,blue=1.0
+    /// The loaded film, or nil for the digital looks. Optional so settings saved by earlier builds still decode.
+    public var film: FilmSettings?
     public init() {}
+    /// Film starts from linear sensor data when the lens exposes Bayer RAW. The DNG is only kept if the user asked for one.
+    /// JPEG crops keep their own full-resolution route.
+    public func captureRequest(sensorRAW: Bool) -> CapturePreferences {
+        guard film != nil,sensorRAW,format == .jpeg,crop==1 else {return self}
+        var request=self;request.format = .rawJPEG;request.normalize();return request
+    }
     /// Natural burst merges at ~12 MP; a centre crop of that is soft (3× ≈ 1.3 MP). Cropped shots instead take one
     /// full-resolution frame, crop it, then apply the clean & sharpen pass.
     public var burstUsesFullResolutionCrop: Bool {pipeline == .naturalBurst && crop>1 && !format.writesRaw}

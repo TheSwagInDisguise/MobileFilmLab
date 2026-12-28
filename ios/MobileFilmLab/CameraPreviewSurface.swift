@@ -13,6 +13,12 @@ struct CameraPreviewFrame {
 struct PreviewColourTransform {
     private let identity: Bool
     private let parameters: [String: Any]
+    private var filter = "CIColorMatrix"
+    /// The loaded film as one lookup table. Halation and grain are only rendered in the saved photograph.
+    init(film: FilmSettings) {
+        identity = false; filter = "CIColorCube"
+        parameters = ["inputCubeDimension": FilmRenderer.tableSize, "inputCubeData": FilmRenderer.previewTable(film)]
+    }
     init(matrix: ColourMatrix = ColourMatrix()) {
         identity = matrix.isIdentity
         let m = matrix.values
@@ -27,7 +33,7 @@ struct PreviewColourTransform {
     init(recipe: Recipe, preferences: CapturePreferences) {
         self.init(matrix: ColourMatrix.recipe(recipe, red: preferences.red, green: preferences.green, blue: preferences.blue))
     }
-    func apply(_ image: CIImage) -> CIImage { identity ? image : image.applyingFilter("CIColorMatrix", parameters: parameters) }
+    func apply(_ image: CIImage) -> CIImage { identity ? image : image.applyingFilter(filter, parameters: parameters) }
 }
 
 enum PreviewCadence {

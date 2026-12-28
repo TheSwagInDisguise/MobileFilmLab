@@ -2,8 +2,39 @@ import XCTest
 import UIKit
 
 final class UITests: XCTestCase {
+    /// Skips the one-time switch to film mode, so these tests exercise the digital-look screen.
+    private let digital = ["-mfl.filmDefaultApplied", "YES"]
+
+    @MainActor func testFilmCameraLoadsRollsAndReturnsToDigitalLooks() throws {
+        let app = XCUIApplication(); app.launchArguments = ["--ui-lens-fixture"]; app.launch(); defer { app.terminate() }
+        XCTAssertTrue(app.buttons["lens-fixture-main"].waitForExistence(timeout: 10))
+        // Film is the first-launch default; a retry on the same simulator starts from digital looks.
+        let plate = app.buttons["openFilm"]
+        if !plate.waitForExistence(timeout: 3) { app.buttons["useFilm"].tap() }
+        XCTAssertTrue(plate.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["openRecipes"].exists, "Digital looks do not apply to film")
+        plate.tap()
+        XCTAssertTrue(app.navigationBars["Load film"].waitForExistence(timeout: 5))
+        screenshot("SIMULATOR-load-film")
+        let tungsten = app.buttons["film-vacancy800t"]
+        reveal(tungsten, in: app); tungsten.tap(); app.buttons["loadFilm"].tap()
+        expectation(for: NSPredicate(format: "label CONTAINS %@", "Vacancy 800T, 36 frames left"), evaluatedWith: plate)
+        waitForExpectations(timeout: 10)
+        XCTAssertFalse(app.buttons["shutter"].isEnabled, "The metadata fixture must not enable camera capture")
+        app.buttons["Increase exposure"].tap()
+        XCTAssertEqual(app.staticTexts["filmEV"].label, "EV +0.3")
+        app.buttons["captureFormat"].tap()
+        XCTAssertTrue(app.buttons["RAW + JPEG"].waitForExistence(timeout: 5)); XCTAssertFalse(app.buttons["RAW (Bayer DNG)"].exists, "Film needs a JPEG to print to")
+        app.buttons["JPEG"].tap()
+        screenshot("SIMULATOR-film-camera")
+        plate.tap()
+        let back = app.buttons["useDigital"]
+        reveal(back, in: app); back.tap()
+        XCTAssertTrue(app.buttons["openRecipes"].waitForExistence(timeout: 5)); XCTAssertFalse(plate.exists)
+    }
+
     @MainActor func testNativeScreensAndCompleteCatalogueAreAccessible() throws {
-        let app = XCUIApplication(); app.launch()
+        let app = XCUIApplication(); app.launchArguments = digital; app.launch()
         addUIInterruptionMonitor(withDescription: "Camera permission") { alert in
             if alert.buttons["Allow"].exists { alert.buttons["Allow"].tap(); return true }
             if alert.buttons["OK"].exists { alert.buttons["OK"].tap(); return true }
@@ -115,7 +146,7 @@ final class UITests: XCTestCase {
     }
 
     @MainActor func testNativePreviewSurfaceRendersUprightSyntheticPattern() throws {
-        let app = XCUIApplication(); app.launchArguments = ["--ui-lens-fixture", "--ui-preview-pattern"]; app.launch()
+        let app = XCUIApplication(); app.launchArguments = ["--ui-lens-fixture", "--ui-preview-pattern"] + digital; app.launch()
         defer { app.terminate() }
         XCTAssertTrue(app.buttons["lens-fixture-main"].waitForExistence(timeout: 10))
         selectJPEG(app)
@@ -147,12 +178,14 @@ final class UITests: XCTestCase {
     }
 
     @MainActor private func fixtureApp() -> XCUIApplication {
-        let app = XCUIApplication(); app.launchArguments = ["--ui-lens-fixture"]; app.launch()
+        let app = XCUIApplication(); app.launchArguments = ["--ui-lens-fixture"] + digital; app.launch()
         XCTAssertTrue(app.buttons["lens-fixture-main"].waitForExistence(timeout: 10))
         selectJPEG(app)
         return app
     }
     @MainActor private func selectJPEG(_ app: XCUIApplication) {
+        // Only after an interrupted film test on the same simulator.
+        if app.buttons["openFilm"].exists { app.buttons["openFilm"].tap(); let back = app.buttons["useDigital"]; reveal(back, in: app); back.tap() }
         XCTAssertTrue(app.buttons["captureFormat"].waitForExistence(timeout: 5))
         app.buttons["captureFormat"].tap(); app.buttons["JPEG"].tap()
     }

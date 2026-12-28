@@ -35,7 +35,7 @@ final class CameraController:NSObject,ObservableObject,AVCaptureVideoDataOutputS
     private var previewDevice:AVCaptureDevice?
     private var previewGrade = PreviewColourTransform()
     private var previewPrefs = CapturePreferences()
-    private var thumbnailRequested = false, proTelemetryRequested = false
+    private var thumbnailRequested = false, proTelemetryRequested = false, readoutRequested = false
     private var previewEpoch: UInt64 = 0
     private var showPreviewOriginal=false
     private var scene:SceneStats?,rotation:Double?
@@ -288,7 +288,10 @@ final class CameraController:NSObject,ObservableObject,AVCaptureVideoDataOutputS
         }
     }
     func updateLook(_ r:Recipe,_ p:CapturePreferences) {
-        let grade = PreviewColourTransform(recipe: r, preferences: p)
+        // Building a film table is not free; only do it when the film itself changes.
+        lock.lock();let sameFilm=p.film != nil && p.film==previewPrefs.film;if sameFilm {previewPrefs=p};lock.unlock()
+        if sameFilm {return}
+        let grade = p.film.map { PreviewColourTransform(film: $0) } ?? PreviewColourTransform(recipe: r, preferences: p)
         lock.lock();previewGrade=grade;previewPrefs=p;lock.unlock()
     }
     func requestLookThumbnails(_ requested: Bool) {
@@ -296,6 +299,8 @@ final class CameraController:NSObject,ObservableObject,AVCaptureVideoDataOutputS
         if requested { previewQueue.async { self.lastThumbnail = -Double.infinity } }
         else { thumbnailWorker.cancelPending() }
     }
+    /// ISO / shutter readout on the film camera's back, without the PRO histogram work.
+    func setExposureReadout(_ requested: Bool) { lock.lock(); readoutRequested = requested; lock.unlock() }
     func setProTelemetry(_ requested: Bool) { lock.lock(); proTelemetryRequested = requested; lock.unlock() }
     private func wantsThumbnail(epoch: UInt64) -> Bool {
         lock.lock(); defer { lock.unlock() }; return thumbnailRequested && previewEpoch == epoch
@@ -321,8 +326,9 @@ final class CameraController:NSObject,ObservableObject,AVCaptureVideoDataOutputS
     func manualFocus(_ value:Float) {queue.async {guard self.transaction==nil,let d=self.input?.device,d.isLockingFocusWithCustomLensPositionSupported else {return};do {try d.lockForConfiguration();d.setFocusModeLocked(lensPosition:clamp(value,0,1),completionHandler:nil);d.unlockForConfiguration()} catch {self.publish {self.status=error.localizedDescription}}}}
     func focus(at point:CGPoint) {queue.async {guard self.transaction==nil,let d=self.input?.device,d.isFocusPointOfInterestSupported || d.isExposurePointOfInterestSupported else {return};do {try d.lockForConfiguration();defer {d.unlockForConfiguration()}
         // Preview is portrait, aspect-fit; mirrored front preview needs a mirrored POI.
-        self.lock.lock();let crop=self.previewPrefs.crop;self.lock.unlock()
-        let px=(point.x-0.5)/crop+0.5,py=(point.y-0.5)/crop+0.5
+        self.lock.lock();let crop=self.previewPrefs.crop,film=self.previewPrefs.film != nil;self.lock.unlock()
+        // The 3:2 film frame trims the sides of the 3:4 portrait sensor image.
+        let px=(point.x-0.5)*(film ? 8.0/9.0 : 1)/crop+0.5,py=(point.y-0.5)/crop+0.5
         let p=CGPoint(x:py,y:d.position == .front ? px : 1-px)
         if d.isFocusPointOfInterestSupported {d.focusPointOfInterest=p;if d.isFocusModeSupported(.autoFocus) {d.focusMode = .autoFocus}}
         if d.isExposurePointOfInterestSupported,!self.controls.isManual {d.exposurePointOfInterest=p}
@@ -471,9 +477,10 @@ final class CameraController:NSObject,ObservableObject,AVCaptureVideoDataOutputS
     private func deliverPreview(_ image: CIImage, width: Int, height: Int, now: TimeInterval, analyze: Bool = true) {
         lock.lock()
         let grade = previewGrade, prefs = previewPrefs, movement = rotation, before = showPreviewOriginal, device = previewDevice
-        let thumbnails = thumbnailRequested, telemetry = proTelemetryRequested, epoch = previewEpoch
+        let thumbnails = thumbnailRequested, telemetry = proTelemetryRequested, readout = readoutRequested, epoch = previewEpoch
         lock.unlock()
-        let framed = PhotoProcessor.crop(image, factor: prefs.crop)
+        let cropped = PhotoProcessor.crop(image, factor: prefs.crop)
+        let framed = prefs.film == nil ? cropped : FilmRenderer.frame(cropped)
         previewPerformance.input(width: width, height: height, at: now)
         previewFrames.offer(CameraPreviewFrame(image: before ? framed : grade.apply(framed), receivedAt: now))
         if !announcedPreview { announcedPreview = true; publish { self.hasPreview = true } }
@@ -488,10 +495,10 @@ final class CameraController:NSObject,ObservableObject,AVCaptureVideoDataOutputS
         if thumbnails && now - lastThumbnail >= 1 {
             lastThumbnail = now; thumbnailWorker.submit(PreviewThumbnailRequest(image: image, epoch: epoch))
         }
-        if telemetry && now - lastTelemetry >= 0.25 {
+        if (telemetry || readout) && now - lastTelemetry >= (telemetry ? 0.25 : 0.5) {
             lastTelemetry = now
             let iso = device?.iso ?? 0, time = device.map { CMTimeGetSeconds($0.exposureDuration) } ?? 0
-            publish { self.liveISO = iso; self.liveTime = time }
+            publish { if self.liveISO != iso { self.liveISO = iso }; if self.liveTime != time { self.liveTime = time } }
         }
     }
     #if DEBUG && targetEnvironment(simulator)

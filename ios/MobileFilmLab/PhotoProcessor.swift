@@ -85,6 +85,19 @@ final class PhotoProcessor {
                 catch {context.clearCaches();image=original;note+="; HDR safety fallback: \(error.localizedDescription)"}
             }
         }
+        if let film=p.film {
+            // The film replaces the digital grade, noise reduction, sharpening and grain below.
+            let stock=film.stock
+            var source=FilmRenderer.Source.cameraJPEG
+            if let raw=first.raw,let sensor=FilmRenderer.sensorScene(raw,matching:original) {image=sensor.image;source = .sensor(gain:sensor.gain);note+="; film exposed from linear sensor data"}
+            else {note+="; film exposed from the camera JPEG (highlights estimated)"}
+            let edge=max(image.extent.width,image.extent.height)
+            image=FilmRenderer.frame(Self.crop(image,factor:p.crop))
+            if p.crop>1 {note+="; \(String(format:"%0.1f",p.crop))× JPEG-only native-pixel centre crop"}
+            image=try FilmRenderer.develop(image,source:source,settings:film,fullLongEdge:edge,seed:first.timestamp.timeIntervalSince1970)
+            note+="; simulated film \(stock.name), \(film.pushLabel.lowercased())"
+            return try export(image,context:FilmRenderer.context,first:first,jpeg:jpeg,title:stock.name,note:note,preferences:p)
+        }
         let isIdentity=ColourMatrix.recipe(recipe,red:p.red,green:p.green,blue:p.blue).isIdentity
         if !natural && !hdr && !p.balanced && p.crop==1 && p.grain==0 && !p.enlarge28 && isIdentity && recipe.sharp<=0 {
             return ProcessedPhoto(data:jpeg,raw:first.raw,original:nil,width:Int(original.extent.width),height:Int(original.extent.height),note:note+"; Original JPEG bytes preserved; no app grade")
@@ -110,6 +123,10 @@ final class PhotoProcessor {
             image=try Self.grain(image,amount:Double(p.grain),seed:first.timestamp.timeIntervalSince1970)
             note+="; synthetic luminance grain"
         }
+        return try export(image,context:context,first:first,jpeg:jpeg,title:recipe.displayName,note:note,preferences:p)
+    }
+    private func export(_ graded:CIImage,context:CIContext,first:PhotoFrame,jpeg:Data,title:String,note initialNote:String,preferences p:CapturePreferences) throws -> ProcessedPhoto {
+        var image=graded,note=initialNote
         if p.enlarge28 {
             let long=max(image.extent.width,image.extent.height),target=6120/p.crop
             if long<target {image=image.applyingFilter("CILanczosScaleTransform",parameters:[kCIInputScaleKey:target/long,kCIInputAspectRatioKey:1]);note+="; interpolated enlargement, not native detail"}
@@ -125,7 +142,7 @@ final class PhotoProcessor {
         // A helper-backed HDR result retains the safety exposure in EXIF but labels the composite explicitly.
         exif[kCGImagePropertyExifPixelXDimension as String]=cg.width
         exif[kCGImagePropertyExifPixelYDimension as String]=cg.height
-        exif[kCGImagePropertyExifUserComment as String]="MobileFilmLab | \(recipe.displayName) | \(note) | Synthetic recipe approximations; no app-added AI"
+        exif[kCGImagePropertyExifUserComment as String]="MobileFilmLab | \(title) | \(note) | Synthetic recipe approximations; no app-added AI"
         metadata[kCGImagePropertyExifDictionary as String]=exif
         var tiff=metadata[kCGImagePropertyTIFFDictionary as String] as? [String:Any] ?? [:]
         tiff[kCGImagePropertyTIFFOrientation as String]=1
@@ -134,6 +151,6 @@ final class PhotoProcessor {
         metadata[kCGImageDestinationLossyCompressionQuality as String]=0.98
         CGImageDestinationAddImage(destination,cg,metadata as CFDictionary)
         guard CGImageDestinationFinalize(destination) else {throw FilmError.invalid("JPEG encoding failed")}
-        return ProcessedPhoto(data:data as Data,raw:first.raw,original:(p.saveOriginal || p.compare) ? jpeg : nil,width:cg.width,height:cg.height,note:note+(first.raw != nil ? "; DNG bytes unmodified" : ""))
+        return ProcessedPhoto(data:data as Data,raw:p.format.writesRaw ? first.raw : nil,original:(p.saveOriginal || p.compare) ? jpeg : nil,width:cg.width,height:cg.height,note:note+(p.format.writesRaw && first.raw != nil ? "; DNG bytes unmodified" : ""))
     }
 }

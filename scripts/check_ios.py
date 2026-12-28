@@ -43,6 +43,8 @@ def main():
  renderer=(ROOT/'ios/MobileFilmLab/CameraPreviewSurface.swift').read_text()
  assert 'DispatchSemaphore(value: 2)' in renderer and 'preferredFramesPerSecond = PreviewCadence.framesPerSecond' in renderer and 'isLowPowerModeEnabled ? 30 : 60' in renderer and 'maximumFramesPerSecond' not in renderer and 'command.waitUntilCompleted' not in renderer
  assert 'LatestFrameMailbox<CameraPreviewFrame>' in renderer and 'destination.isFlipped = true' in renderer
+ core=(ROOT/'ios/Packages/FilmLabCore/Sources/FilmLabCore/Recipe.swift').read_text()
+ assert 'public var film: FilmSettings?' in core, 'Film must stay optional or settings saved by earlier builds stop loading'
  drawer=(ROOT/'ios/MobileFilmLab/RecipeDrawer.swift').read_text()
  assert 'requestLookThumbnails(true)' in drawer and 'requestLookThumbnails(false)' in drawer and 'createCGImage' not in drawer
  print(f'iOS source invariants passed: {len(swift)} Swift files, 80 recipes, unchanged Android/site + photo-processing/capture baselines, bounded native preview, GPL, no signing credentials or release writes in build workflow')

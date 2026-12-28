@@ -13,6 +13,7 @@ struct CameraView: View {
     @State private var settings = false
     @State private var library = false
     @State private var styles = false
+    @State private var loader = false
     @State private var pro = false
     @State private var parameter: ProParameter = .iso
     @State private var controls = ManualControls()
@@ -22,9 +23,10 @@ struct CameraView: View {
         GeometryReader { geometry in
             VStack(spacing: 12) {
                 toolbar
+                if film != nil { filmPlate }
                 viewfinder.frame(maxWidth: .infinity, maxHeight: .infinity)
                 if pro { proPanel }
-                lookBar
+                if film != nil { exposureStrip } else { lookBar }
                 captureBar
                 if store.processing {
                     Text(camera.busy ? camera.status : "Processing and saving…")
@@ -34,28 +36,44 @@ struct CameraView: View {
             .padding(.horizontal, 16).padding(.vertical, 8)
             .frame(width: geometry.size.width, height: geometry.size.height)
         }
-        .background(Color(red: 0.025, green: 0.035, blue: 0.035).ignoresSafeArea())
-        .background(HardwareCaptureKeys(enabled: camera.ready && !store.processing && !recipes && !settings && !library && !styles) {
-            Task { await store.shoot(camera) }
-        })
+        .background { if film != nil { CameraBodyTexture().ignoresSafeArea() } else { Color(red: 0.025, green: 0.035, blue: 0.035).ignoresSafeArea() } }
+        .background(HardwareCaptureKeys(enabled: camera.ready && !store.processing && !recipes && !settings && !library && !styles && !loader) { takePhoto() })
         .sheet(isPresented: $recipes) { RecipeDrawer().presentationDetents([.medium, .large]).presentationDragIndicator(.visible) }
         .sheet(isPresented: $styles) { StylePad().presentationDetents([.height(440)]).presentationDragIndicator(.visible) }
         .sheet(isPresented: $settings) { SettingsView() }
         .sheet(isPresented: $library) { LibraryView() }
+        .sheet(isPresented: $loader) { FilmLoaderView() }
+        .onChange(of: film != nil, initial: true) { _, on in camera.setExposureReadout(on) }
+        .onChange(of: filmKelvin) { _, kelvin in controls.kelvin = kelvin }
+        // iOS can restore automatic white balance while the camera is stopped.
+        .onChange(of: camera.ready) { _, ready in if ready && film != nil { camera.setControls(controls) } }
         .onChange(of: pro) { _, requested in camera.setProTelemetry(requested) }
         .onChange(of: library) { _, open in camera.setViewfinderPaused(open) }
         .onChange(of: controls) { _, value in camera.setControls(value) }
         .onChange(of: camera.selectedID) { _, _ in
-            controls = ManualControls(); controls.focus = camera.capabilities.focusModes.first ?? "AF-C"; flash = .off
+            resetControls(); controls.focus = camera.capabilities.focusModes.first ?? "AF-C"; flash = .off
+            // A new lens starts on automatic white balance even when these values have not changed.
+            if film != nil { camera.setControls(controls) }
         }
         .preferredColorScheme(.dark)
+    }
+
+    private var film: FilmSettings? { store.preferences.film }
+    /// Film has no auto white balance: the colour of the light is recorded relative to what the emulsion is balanced for.
+    private var filmKelvin: Float? { camera.capabilities.manualWB ? film.map { Float($0.stock.balanceKelvin) } : nil }
+    private func resetControls() { controls = ManualControls(); controls.kelvin = filmKelvin }
+    private func takePhoto() {
+        if store.needsFilm { loader = true } else { Task { await store.shoot(camera) } }
+    }
+    private var usesSensorRAW: Bool {
+        store.preferences.format.writesRaw || store.preferences.captureRequest(sensorRAW: camera.capabilities.bayer != nil).format.writesRaw
     }
 
     private var toolbar: some View {
         HStack(spacing: 12) {
             Button {
                 pro.toggle()
-                if !pro { controls = ManualControls() }
+                if !pro { resetControls() }
             } label: {
                 Text(pro ? "PRO" : "AUTO").font(.system(size: 12, weight: .bold))
                     .padding(.horizontal, 14).frame(height: 36)
@@ -65,7 +83,7 @@ struct CameraView: View {
                 .disabled(store.processing || camera.busy)
             Spacer(minLength: 8)
             Menu {
-                ForEach(CaptureFormat.allCases.filter { camera.capabilities.supports($0) }) { format in
+                ForEach(CaptureFormat.allCases.filter { camera.capabilities.supports($0) && (film == nil || $0.writesJPEG) }) { format in
                     Button(format.label) { store.preferences.format = format; store.normalize() }
                 }
             } label: {
@@ -102,7 +120,7 @@ struct CameraView: View {
     private var viewfinder: some View {
         GeometryReader { geometry in
             ZStack {
-                RoundedRectangle(cornerRadius: 20).fill(FilmTheme.panel)
+                RoundedRectangle(cornerRadius: viewfinderRadius).fill(film == nil ? FilmTheme.panel : .black)
                 CameraPreviewSurface(frames: camera.previewFrames, performance: camera.previewPerformance)
                         .opacity(camera.hasPreview ? 1 : 0)
                         .overlay { if camera.hasPreview && store.preferences.grid != "Off" { GridOverlay(mode: store.preferences.grid).stroke(.white.opacity(0.3), lineWidth: 0.6) } }
@@ -124,7 +142,10 @@ struct CameraView: View {
                 if !camera.hasPreview { cameraUnavailable }
                 VStack {
                     HStack(alignment: .top) {
-                        if store.preferences.format.writesRaw || store.preferences.pipeline != .original {
+                        if film != nil {
+                            Text((usesSensorRAW ? "RAW" : "JPEG") + " · 3:2").font(.system(size: 10, weight: .semibold, design: .monospaced))
+                                .padding(.horizontal, 10).padding(.vertical, 7).background(.black.opacity(0.45), in: Capsule())
+                        } else if store.preferences.format.writesRaw || store.preferences.pipeline != .original {
                             Text(store.preferences.format.writesRaw ? (store.preferences.format.usesProRAW ? "ProRAW" : "RAW") : store.preferences.pipeline == .naturalBurst ? "BURST" : "HDR")
                                 .font(.system(size: 10, weight: .semibold)).padding(.horizontal, 10).padding(.vertical, 7)
                                 .background(.black.opacity(0.45), in: Capsule())
@@ -145,8 +166,61 @@ struct CameraView: View {
                     #endif
                     lensControls(width: max(0, geometry.size.width - 24)).padding(.bottom, 12)
                 }.foregroundStyle(.white)
-            }.clipShape(RoundedRectangle(cornerRadius: 20))
-        }.aspectRatio(3 / 4, contentMode: .fit)
+            }.clipShape(RoundedRectangle(cornerRadius: viewfinderRadius))
+        }.aspectRatio(film == nil ? 3 / 4 : 2 / 3, contentMode: .fit)
+            .padding(film == nil ? 0 : 5).background { if film != nil { RoundedRectangle(cornerRadius: 7).fill(.black) } }
+    }
+    private var viewfinderRadius: CGFloat { film == nil ? 20 : 3 }
+
+    // MARK: Film camera
+
+    private var filmPlate: some View {
+        HStack(spacing: 14) {
+            Button { loader = true } label: {
+                HStack(spacing: 12) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(film?.stock.name ?? "").font(.system(size: 17, weight: .semibold, design: .serif)).lineLimit(1).minimumScaleFactor(0.7)
+                        Text(filmDetail).font(.system(size: 10, design: .monospaced)).foregroundStyle(FilmTheme.muted).lineLimit(1).minimumScaleFactor(0.8)
+                    }
+                    Spacer(minLength: 4)
+                    FrameCounter(roll: store.roll)
+                }.padding(.horizontal, 14).frame(height: 54)
+                    .background(.black.opacity(0.75), in: RoundedRectangle(cornerRadius: 6))
+                    .overlay { RoundedRectangle(cornerRadius: 6).stroke(.white.opacity(0.14), lineWidth: 1) }
+            }.accessibilityIdentifier("openFilm").accessibilityLabel("Film: \(film?.stock.name ?? ""), \(store.roll?.remaining ?? 0) frames left")
+                .accessibilityHint("Load a new roll").disabled(store.processing || camera.busy)
+            TemperatureGauge()
+        }.foregroundStyle(FilmTheme.ivory)
+    }
+    private var filmDetail: String {
+        guard let film else { return "" }
+        return (film.stock.process == .monochrome ? "B&W" : "\(film.stock.balanceKelvin)K") + " · EI \(film.exposureIndex) · \(film.pushLabel)"
+    }
+    private var exposureStrip: some View {
+        HStack(spacing: 10) {
+            VStack(alignment: .leading, spacing: 1) {
+                Text("ISO \(camera.liveISO > 0 ? String(Int(camera.liveISO)) : "—")")
+                Text(camera.liveTime > 0 ? exposureLabel(camera.liveTime) : "—")
+            }.font(.system(size: 12, weight: .medium, design: .monospaced)).foregroundStyle(FilmTheme.amber)
+                .padding(.horizontal, 12).frame(minWidth: 92, minHeight: 44, alignment: .leading).background(.black.opacity(0.75), in: RoundedRectangle(cornerRadius: 6))
+                .accessibilityElement(children: .combine).accessibilityLabel("Sensor exposure")
+            Spacer()
+            HStack(spacing: 0) {
+                evButton("minus", -1)
+                Text(String(format: "EV %+0.1f", controls.ev)).font(.system(size: 12, weight: .medium, design: .monospaced)).foregroundStyle(FilmTheme.amber)
+                    .frame(width: 68).accessibilityIdentifier("filmEV")
+                evButton("plus", 1)
+            }.background(.black.opacity(0.75), in: RoundedRectangle(cornerRadius: 6))
+                .disabled(controls.isManual || camera.capabilities.maxEV <= camera.capabilities.minEV)
+        }.foregroundStyle(FilmTheme.ivory)
+    }
+    private func evButton(_ symbol: String, _ direction: Float) -> some View {
+        Button {
+            // Third-stop clicks.
+            let next = ((controls.ev * 3).rounded() + direction) / 3
+            controls.ev = clamp(next, max(-3, camera.capabilities.minEV), min(3, camera.capabilities.maxEV))
+        } label: { Image(systemName: symbol).font(.system(size: 13, weight: .semibold)).frame(width: 44, height: 44) }
+            .accessibilityLabel(direction > 0 ? "Increase exposure" : "Decrease exposure")
     }
     private var cameraUnavailable: some View {
         VStack(spacing: 14) {
@@ -214,6 +288,8 @@ struct CameraView: View {
             Divider().frame(height: 22).overlay(Color.white.opacity(0.12))
             Button { styles = true } label: { Image(systemName: "slider.horizontal.3").frame(width: 44, height: 46) }
                 .accessibilityLabel("Tone and colour pad")
+            Button { store.setFilmMode(true) } label: { Image(systemName: "film").frame(width: 44, height: 46) }
+                .accessibilityLabel("Use film camera").accessibilityIdentifier("useFilm").disabled(store.processing || camera.busy)
         }.padding(.leading, 13).padding(.trailing, 2).background(FilmTheme.panel, in: RoundedRectangle(cornerRadius: 14)).foregroundStyle(.white)
     }
     private var captureBar: some View {
@@ -227,7 +303,7 @@ struct CameraView: View {
                 }.frame(width: 46, height: 46)
             }.accessibilityLabel("Photo library")
             Spacer()
-            Button { Task { await store.shoot(camera) } } label: {
+            Button(action: takePhoto) {
                 ZStack {
                     Circle().stroke(Color.white.opacity(0.8), lineWidth: 2).frame(width: 80, height: 80)
                     Circle().fill(store.processing ? Color.white.opacity(0.3) : Color.white).frame(width: 66, height: 66)
@@ -293,7 +369,7 @@ struct CameraView: View {
                 display: String(format: "%+0.1f", controls.ev), reset: { controls.ev = 0 }).disabled(controls.isManual)
         case .whiteBalance:
             ProSlider(label: "WB", value: Binding(get: { Double(controls.kelvin ?? 5600) }, set: { controls.kelvin = Float($0) }),
-                range: 2500...9900, auto: controls.kelvin == nil, display: "\(Int(controls.kelvin ?? 5600))K", reset: { controls.kelvin = nil })
+                range: 2500...9900, auto: controls.kelvin == nil, display: "\(Int(controls.kelvin ?? 5600))K", reset: { controls.kelvin = filmKelvin })
         case .focus:
             VStack(spacing: 6) {
                 Picker("Focus", selection: $controls.focus) { ForEach(camera.capabilities.focusModes, id: \.self) { mode in Text(mode).tag(mode) } }.pickerStyle(.segmented)

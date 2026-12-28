@@ -17,6 +17,13 @@ struct SettingsView: View {
     var body: some View {
         NavigationStack {
             Form {
+                Section {
+                    Toggle("Film camera", isOn: Binding(get: { store.filmMode }, set: { store.setFilmMode($0) })).accessibilityIdentifier("filmMode")
+                } footer: {
+                    Text(store.filmMode
+                        ? "Photographs are exposed on the loaded roll. Film replaces the digital looks and ignores Balanced, Grain and Lens colour calibration below. At full frame, film uses the sensor's RAW data where this lens offers it instead of the JPEG mode."
+                        : "Simulates exposing, developing and printing a roll of film instead of applying a digital look.")
+                }
                 Section("Capture pipeline") {
                     Picker("JPEG mode", selection: $store.preferences.pipeline) {
                         ForEach(CapturePipeline.allCases) { mode in Text(mode.label).tag(mode) }
